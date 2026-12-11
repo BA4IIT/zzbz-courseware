@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
@@ -32,6 +32,14 @@ contextBridge.exposeInMainWorld('zzbz', {
   savePng: (options) => ipcRenderer.invoke('file:save-png', options),
   openJson: () => ipcRenderer.invoke('dialog:open-json'),
   getAppInfo: () => ipcRenderer.invoke('app:info'),
+  chooseDataDir: () => ipcRenderer.invoke('data:choose-location'),
+  getDataLocation: () => ipcRenderer.invoke('data:location'),
+  listListening: () => ipcRenderer.invoke('listening:list'),
+  importListening: (payload) => ipcRenderer.invoke('listening:import', payload),
+  deleteListening: (id) => ipcRenderer.invoke('listening:delete', id),
+  chooseWallpaper: () => ipcRenderer.invoke('wallpaper:choose'),
+  applyWallpaper: (dataUrl) => ipcRenderer.invoke('wallpaper:apply', dataUrl),
+  connectCloudreve: (payload) => ipcRenderer.invoke('cloudreve:connect', payload),
   openDataDir: () => ipcRenderer.invoke('app:open-data-dir'),
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   importStudents: (filePath) => ipcRenderer.invoke('students:import', filePath),

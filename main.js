@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const { app, BrowserWindow, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, Menu, screen, session, safeStorage, desktopCapturer } = require('electron');
 const archiver = require('archiver');
@@ -24,8 +24,24 @@ const execFileAsync = promisify(execFile);
 app.setName('ZZBZ Courseware');
 app.setAppUserModelId('cn.edu.zzbz.courseware');
 
+const APP_DATA_ROOT = process.env.APPDATA || app.getPath('appData');
+const DATA_LOCATION_CONFIG = path.join(APP_DATA_ROOT, 'ZZBZ-Courseware', 'data-location.json');
+
+function readConfiguredDataDir() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(DATA_LOCATION_CONFIG, 'utf8'));
+    const dir = typeof raw.dataDir === 'string' ? path.resolve(raw.dataDir) : '';
+    if (dir && fs.existsSync(dir) && fs.statSync(dir).isDirectory()) return dir;
+  } catch (error) {
+    /* 没有配置或配置无效时使用默认位置 */
+  }
+  return '';
+}
+
 function resolveStorageDir() {
   if (process.env.ZZBZ_DATA_DIR) return path.resolve(process.env.ZZBZ_DATA_DIR);
+  const configured = readConfiguredDataDir();
+  if (configured) return configured;
   if (!app.isPackaged) return path.join(__dirname, 'data');
   const exeDir = process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath);
   const localDir = path.join(exeDir, 'data');
@@ -53,7 +69,7 @@ try {
 }
 
 const APP_NAME = '枣庄八中集成桌面教学系统';
-const APP_VERSION = '2.3.3';
+const APP_VERSION = '3.0.0';
 const UPDATE_REPO = 'BA4IIT/zzbz-courseware';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const BROWSER_HOME = 'https://zz8zszy.cn';
@@ -673,7 +689,7 @@ function normalizeWordGameScores(raw) {
 const FEATURE_KEYS = [
   'vocab', 'questions', 'ai', 'wordgame', 'graph', 'calculator', 'politics',
   'camera', 'whiteboard', 'annotation', 'browser', 'timetable', 'usb',
-  'vote', 'students', 'phone', 'timer', 'clock', 'volume', 'englishexam', 'englishweb'
+  'vote', 'students', 'phone', 'timer', 'clock', 'volume', 'listening', 'wallpaper', 'cloudreve', 'englishexam', 'englishweb'
 ];
 
 const DEFAULT_WIDGET_ITEMS = [
@@ -804,6 +820,28 @@ async function loadLibrary() {
       backupPath
     };
   }
+}
+
+const LISTENING_DIR = path.join(STORAGE_DIR, 'listening');
+const LISTENING_INDEX = path.join(LISTENING_DIR, 'library.json');
+const WALLPAPER_DIR = path.join(STORAGE_DIR, 'wallpapers');
+
+async function readListeningLibrary() {
+  try {
+    const raw = JSON.parse(await fsp.readFile(LISTENING_INDEX, 'utf8'));
+    return Array.isArray(raw) ? raw.filter((item) => item && item.id && item.fileName) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+async function writeListeningLibrary(items) {
+  await fsp.mkdir(LISTENING_DIR, { recursive: true });
+  await fsp.writeFile(LISTENING_INDEX, JSON.stringify(items, null, 2), 'utf8');
+}
+
+function listeningUrl(item) {
+  return pathToFileURL(path.join(LISTENING_DIR, item.fileName)).href;
 }
 
 function getAiKeyPath() {
@@ -2315,6 +2353,174 @@ function registerIpc() {
       return { ok: false, error: error.message };
     }
   });
+
+  ipcMain.handle('listening:list', async () => {
+    const items = await readListeningLibrary();
+    return { ok: true, items: items.map((item) => ({ ...item, url: listeningUrl(item) })) };
+  });
+
+  ipcMain.handle('listening:import', async (_event, payload) => {
+    try {
+      const picked = await dialog.showOpenDialog(mainWindow, {
+        title: '选择英语听力音频',
+        properties: ['openFile'],
+        filters: [{ name: '音频文件', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'webm'] }]
+      });
+      if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+      const source = picked.filePaths[0];
+      const stat = await fsp.stat(source);
+      if (!stat.isFile()) return { ok: false, error: '请选择音频文件。' };
+      if (stat.size > 300 * 1024 * 1024) return { ok: false, error: '音频文件不能超过 300 MB。' };
+      await fsp.mkdir(LISTENING_DIR, { recursive: true });
+      const ext = path.extname(source).toLowerCase() || '.mp3';
+      const id = `listen-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+      const fileName = `${id}${ext}`;
+      await fsp.copyFile(source, path.join(LISTENING_DIR, fileName));
+      const categories = ['textbook', 'exam', 'words'];
+      const category = categories.includes(payload && payload.category) ? payload.category : 'textbook';
+      const item = {
+        id,
+        name: normalizeString(payload && payload.title, 100) || path.basename(source, ext),
+        category,
+        fileName,
+        size: stat.size,
+        createdAt: new Date().toISOString()
+      };
+      const items = await readListeningLibrary();
+      items.unshift(item);
+      await writeListeningLibrary(items);
+      return { ok: true, item: { ...item, url: listeningUrl(item) } };
+    } catch (error) {
+      return { ok: false, error: `导入听力失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('listening:delete', async (_event, id) => {
+    const items = await readListeningLibrary();
+    const item = items.find((entry) => entry.id === id);
+    if (!item) return { ok: false, error: '未找到该听力。' };
+    const next = items.filter((entry) => entry.id !== id);
+    await writeListeningLibrary(next);
+    await fsp.unlink(path.join(LISTENING_DIR, item.fileName)).catch(() => {});
+    return { ok: true };
+  });
+
+  ipcMain.handle('cloudreve:connect', async (_event, payload) => {
+    try {
+      let server = normalizeString(payload && payload.server, 500).trim().replace(/\/+$/, '');
+      const user = normalizeString(payload && payload.user, 200).trim();
+      const password = String((payload && payload.password) || '');
+      if (!server || !user || !password) return { ok: false, error: '请填写服务器地址、账号和密码。' };
+      if (!/^https?:\/\//i.test(server)) server = `https://${server}`;
+      const body = { user, email: user, password };
+      const endpoints = ['/api/v3/user/login', '/api/v4/user/login'];
+      let lastError = '';
+      for (const endpoint of endpoints) {
+        try {
+          const response = await net.fetch(`${server}${endpoint}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const text = await response.text();
+          let data = {};
+          try { data = JSON.parse(text); } catch (error) { data = {}; }
+          const token = data && data.data && (data.data.token || data.data.session || data.data.access_token);
+          if (response.ok && token) {
+            return { ok: true, server, user, token: String(token) };
+          }
+          lastError = (data && (data.msg || data.message)) || `HTTP ${response.status}`;
+        } catch (error) {
+          lastError = error.message;
+        }
+      }
+      return { ok: false, error: `Cloudreve 登录失败：${lastError || '服务器未返回登录令牌'}` };
+    } catch (error) {
+      return { ok: false, error: `连接 Cloudreve 失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('wallpaper:choose', async () => {
+    try {
+      const picked = await dialog.showOpenDialog(mainWindow, {
+        title: '选择桌面壁纸',
+        properties: ['openFile'],
+        filters: [
+          { name: '图片或视频', extensions: ['jpg', 'jpeg', 'png', 'bmp', 'webp', 'gif', 'mp4', 'webm', 'mov', 'mkv'] }
+        ]
+      });
+      if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+      const filePath = picked.filePaths[0];
+      const stat = await fsp.stat(filePath);
+      if (stat.size > 200 * 1024 * 1024) return { ok: false, error: '壁纸文件不能超过 200 MB。' };
+      const ext = path.extname(filePath).toLowerCase();
+      const video = ['.mp4', '.webm', '.mov', '.mkv'].includes(ext);
+      return {
+        ok: true,
+        name: path.basename(filePath),
+        video,
+        url: pathToFileURL(filePath).href
+      };
+    } catch (error) {
+      return { ok: false, error: `选择壁纸失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('wallpaper:apply', async (_event, dataUrl) => {
+    try {
+      const match = typeof dataUrl === 'string' ? dataUrl.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/) : null;
+      if (!match) return { ok: false, error: '壁纸数据无效。' };
+      await fsp.mkdir(WALLPAPER_DIR, { recursive: true });
+      const target = path.join(WALLPAPER_DIR, `wallpaper-${Date.now()}.png`);
+      await fsp.writeFile(target, Buffer.from(match[1], 'base64'));
+      const script = `$ErrorActionPreference='Stop'; Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class ZZBZWallpaper { [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni); }'; [ZZBZWallpaper]::SystemParametersInfo(20,0,${JSON.stringify(target)},3)`;
+      await new Promise((resolve, reject) => {
+        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true }, (error) => {
+          if (error) reject(error); else resolve();
+        });
+      });
+      return { ok: true, filePath: target };
+    } catch (error) {
+      return { ok: false, error: `设置壁纸失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('data:choose-location', async () => {
+    try {
+      const picked = await dialog.showOpenDialog(mainWindow, {
+        title: '选择新的数据目录',
+        buttonLabel: '使用此文件夹',
+        properties: ['openDirectory', 'createDirectory']
+      });
+      if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+      const target = path.resolve(picked.filePaths[0]);
+      if (target === path.resolve(STORAGE_DIR)) return { ok: false, error: '已经是当前数据目录。' };
+      await fsp.mkdir(target, { recursive: true });
+      const existing = await fsp.readdir(target);
+      if (existing.length > 0) return { ok: false, error: '请选择一个空文件夹，避免覆盖已有文件。' };
+      const files = ['courseware-library.json', 'deepseek-key.dat', 'browser-credentials.dat', 'listening-library.json'];
+      for (const name of files) {
+        const source = path.join(STORAGE_DIR, name);
+        if (fs.existsSync(source)) await fsp.copyFile(source, path.join(target, name));
+      }
+      for (const dir of ['listening', 'wallpapers']) {
+        const source = path.join(STORAGE_DIR, dir);
+        if (fs.existsSync(source)) await fsp.cp(source, path.join(target, dir), { recursive: true });
+      }
+      const localState = path.join(RUNTIME_DIR, 'Local State');
+      if (fs.existsSync(localState)) {
+        await fsp.mkdir(path.join(target, '.runtime'), { recursive: true });
+        await fsp.copyFile(localState, path.join(target, '.runtime', 'Local State'));
+      }
+      await fsp.mkdir(path.dirname(DATA_LOCATION_CONFIG), { recursive: true });
+      await fsp.writeFile(DATA_LOCATION_CONFIG, JSON.stringify({ dataDir: target }, null, 2), 'utf8');
+      return { ok: true, dataDir: target, restart: true };
+    } catch (error) {
+      return { ok: false, error: `更改数据目录失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('data:location', async () => ({ ok: true, dataDir: getDataDir(), configPath: DATA_LOCATION_CONFIG }));
 
   ipcMain.handle('screen:capture', async (_event, options) => {
     const hideWindow = Boolean(options && options.hideWindow);

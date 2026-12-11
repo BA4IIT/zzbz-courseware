@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -176,13 +176,13 @@
     <button type="button" class="widget-slot" data-slot="4" hidden><span class="slot-mark">算</span><span class="slot-label">计算器</span></button>
     <button type="button" class="widget-slot" data-slot="5" hidden><span class="slot-mark">时</span><span class="slot-label">计时器</span></button>
     <button type="button" class="widget-slot" data-slot="6" hidden><span class="slot-mark">音</span><span class="slot-label">环境音量</span></button>
-    <button type="button" class="widget-slot" data-slot="7" hidden><span class="slot-mark">网</span><span class="slot-label">内置浏览器</span></button>
+    <button type="button" class="widget-slot" data-slot="7" hidden><span class="slot-mark">网</span><span class="slot-label">GlowSpark</span></button>
   </div>
   <button type="button" class="widget-close" id="widgetClose" title="隐藏悬浮快捷键">×</button>
   <script>
     (() => {
       const marks = { whiteboard: '白', camera: '展', annotation: '批', browser: '网', graph: 'ƒ', calculator: '算', politics: '闻', timer: '时', volume: '音', englishexam: '英', students: '点', vote: '票' };
-      const shortLabels = { whiteboard: '白板', camera: '展台', annotation: '批注', englishweb: '英语', graph: '函数', calculator: '计算器', volume: '音量', browser: '浏览器', timer: '计时', clock: '时间', politics: '时事', englishexam: '往年题', students: '点名', vote: '投票', phone: '投屏', ai: 'AI', wordgame: '单词', vocab: '3500' };
+      const shortLabels = { whiteboard: '白板', camera: '展台', annotation: '批注', englishweb: '英语', graph: '函数', calculator: '计算器', volume: '音量', browser: 'Glow', timer: '计时', clock: '时间', politics: '时事', englishexam: '往年题', students: '点名', vote: '投票', phone: '投屏', ai: 'AI', wordgame: '单词', vocab: '3500', listening: '听力', wallpaper: '壁纸', cloudreve: '云盘' };
       const slots = Array.from(document.querySelectorAll('.widget-slot'));
       const applyConfig = (config) => {
         const items = config && Array.isArray(config.items) ? config.items : [];

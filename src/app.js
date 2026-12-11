@@ -186,6 +186,9 @@
     politics: '时事政治',
     volume: '环境音量',
     englishexam: '英语往年题',
+    listening: '英语听力',
+    wallpaper: '桌面壁纸',
+    cloudreve: 'Cloudreve 云盘',
     englishweb: '英语网',
     annotation: '批注',
     settings: '通用设置',
@@ -194,14 +197,14 @@
     phone: '手机投屏',
     timer: '课堂计时器',
     clock: '北京时间',
-    browser: '内置浏览器',
+    browser: 'GlowSpark',
     camera: '展台',
     whiteboard: '白板',
     timetable: '课程表',
     usb: 'U 盘检测',
     data: '数据管理'
   };
-  const TOOL_PAGES = new Set(['vocab', 'questions', 'ai', 'wordgame', 'graph', 'calculator', 'politics', 'volume', 'englishexam', 'englishweb', 'browser', 'camera', 'whiteboard', 'annotation', 'timetable', 'usb', 'vote', 'students', 'phone', 'timer', 'clock', 'settings']);
+  const TOOL_PAGES = new Set(['vocab', 'questions', 'ai', 'wordgame', 'graph', 'calculator', 'politics', 'volume', 'englishexam', 'englishweb', 'browser', 'camera', 'whiteboard', 'annotation', 'timetable', 'usb', 'vote', 'students', 'phone', 'timer', 'clock', 'listening', 'wallpaper', 'cloudreve', 'settings']);
   const DEFAULT_ADMIN_PASSWORD = '6767';
   function adminPasswordValue() {
     return String((state.settings && state.settings.adminPassword) || DEFAULT_ADMIN_PASSWORD);
@@ -489,6 +492,10 @@
     timer: { total: 300, remaining: 300, running: false, endAt: 0, interval: 0, lastBeep: 0, style: 'digital' },
     clockStyle: 'clock',
     clockTicker: 0,
+    listening: [],
+    listeningCategory: 'textbook',
+    wallpaper: null,
+    cloudreve: { connected: false, server: '', user: '', token: '' },
     lastPickedNames: [],
     updateChecking: false,
     updateDownloading: false,
@@ -1270,7 +1277,7 @@
     $('#storageRing').style.background = `conic-gradient(#4b96d7 ${percent}%, #e8f2fb ${percent}%)`;
 
     const version = $('#appVersion');
-    if (version) version.textContent = `v${state.appInfo?.version || '2.3.3'}`;
+    if (version) version.textContent = `v${state.appInfo?.version || '3.0.0'}`;
     const hint = $('#clearDemoHint');
     if (hint) hint.textContent = `移除所有带「示例」标记的记录（${demoCount} 份）`;
     const clearDemoButton = $('#clearDemoButtonData');
@@ -1695,7 +1702,7 @@
     { key: 'camera', label: '展台' },
     { key: 'whiteboard', label: '白板' },
     { key: 'annotation', label: '批注' },
-    { key: 'browser', label: '内置浏览器' },
+    { key: 'browser', label: 'GlowSpark' },
     { key: 'timetable', label: '课程表' },
     { key: 'usb', label: 'U 盘检测' },
     { key: 'vote', label: '科目投票' },
@@ -1705,6 +1712,9 @@
     { key: 'clock', label: '北京时间' },
     { key: 'volume', label: '环境音量' },
     { key: 'englishexam', label: '英语往年题' },
+    { key: 'listening', label: '英语听力' },
+    { key: 'wallpaper', label: '桌面壁纸' },
+    { key: 'cloudreve', label: 'Cloudreve 云盘' },
     { key: 'englishweb', label: '英语网' }
   ];
 
@@ -1950,14 +1960,17 @@
   }
 
   const DRAW_SUPERSAMPLE = 3;
-  function drawingScale() {
-    return (window.devicePixelRatio || 1) * DRAW_SUPERSAMPLE;
+  function drawingScale(board) {
+    // 展台是 4K 视频叠加批注，3 倍超采样在高倍放大时会产生巨大画布；
+    // 展台降到 2 倍，白板保留 3 倍清晰度。
+    const factor = board && board.name === 'camera' ? 2 : DRAW_SUPERSAMPLE;
+    return (window.devicePixelRatio || 1) * factor;
   }
 
   function resizeDrawingCanvas(board) {
     const canvas = document.getElementById(board.canvasId);
     if (!canvas) return;
-    const dpr = drawingScale();
+    const dpr = drawingScale(board);
     const width = Math.max(1, Math.round((canvas.clientWidth || 1) * dpr));
     const height = Math.max(1, Math.round((canvas.clientHeight || 1) * dpr));
     if (canvas.width === width && canvas.height === height) return;
@@ -2042,6 +2055,9 @@
       }
       board.drawing = true;
       board.last = pointerPoint(canvas, event);
+      board.pendingPoints = [];
+      if (board.drawRaf) cancelAnimationFrame(board.drawRaf);
+      board.drawRaf = 0;
       drawDot(board, board.last);
       try {
         canvas.setPointerCapture?.(event.pointerId);
@@ -2075,8 +2091,19 @@
       }
       if (!board.drawing) return;
       const point = pointerPoint(canvas, event);
-      drawStroke(board, board.last, point);
-      board.last = point;
+      if (!board.pendingPoints) board.pendingPoints = [];
+      board.pendingPoints.push(point);
+      // 合并同一帧内的多个指针事件，一次 stroke 画完整条折线，显著降低 GPU/CPU 占用。
+      if (!board.drawRaf) {
+        board.drawRaf = requestAnimationFrame(() => {
+          board.drawRaf = 0;
+          const points = board.pendingPoints.splice(0);
+          if (points.length && board.drawing) {
+            drawStrokeBatch(board, board.last, points);
+            board.last = points[points.length - 1];
+          }
+        });
+      }
       event.preventDefault();
     });
     const end = (event) => {
@@ -2101,8 +2128,18 @@
         return;
       }
       if (!board.drawing) return;
+      if (board.drawRaf) {
+        cancelAnimationFrame(board.drawRaf);
+        board.drawRaf = 0;
+        const points = (board.pendingPoints || []).splice(0);
+        if (points.length) {
+          drawStrokeBatch(board, board.last, points);
+          board.last = points[points.length - 1];
+        }
+      }
       board.drawing = false;
       board.last = null;
+      board.pendingPoints = [];
       try {
         canvas.releasePointerCapture?.(event.pointerId);
       } catch (error) {
@@ -2128,7 +2165,7 @@
     const canvas = document.getElementById(board.canvasId);
     if (!canvas) return null;
     const ctx = canvas.getContext('2d');
-    const scale = drawingScale();
+    const scale = drawingScale(board);
     const zoom = Math.max(0.5, Number(board.zoom) || 1);
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -2145,7 +2182,7 @@
   function drawDot(board, point) {
     const ctx = drawingContext(board);
     if (!ctx) return;
-    const scale = drawingScale();
+    const scale = drawingScale(board);
     const zoom = Math.max(0.5, Number(board.zoom) || 1);
     ctx.beginPath();
     ctx.arc(point.x / scale, point.y / scale, board.width / 2 / zoom, 0, Math.PI * 2);
@@ -2156,10 +2193,22 @@
   function drawStroke(board, from, to) {
     const ctx = drawingContext(board);
     if (!ctx) return;
-    const scale = drawingScale();
+    const scale = drawingScale(board);
     ctx.beginPath();
     ctx.moveTo(from.x / scale, from.y / scale);
     ctx.lineTo(to.x / scale, to.y / scale);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStrokeBatch(board, from, points) {
+    if (!points.length) return;
+    const ctx = drawingContext(board);
+    if (!ctx) return;
+    const scale = drawingScale(board);
+    ctx.beginPath();
+    ctx.moveTo(from.x / scale, from.y / scale);
+    points.forEach((point) => ctx.lineTo(point.x / scale, point.y / scale));
     ctx.stroke();
     ctx.restore();
   }
@@ -2701,7 +2750,7 @@
     markTimetableDirty();
   }
 
-  /* ---------------- 内置浏览器 ---------------- */
+  /* ---------------- GlowSpark ---------------- */
 
   function browserWebview() {
     return $('#siteWebview');
@@ -3481,11 +3530,50 @@
     const englishExamSearch = $('#englishExamSearch');
     if (englishExamSearch) englishExamSearch.addEventListener('click', searchEnglishExam);
     bindEnglishWebControls();
+    const cloudreveConnect = $('#cloudreveConnect');
+    if (cloudreveConnect) cloudreveConnect.addEventListener('click', connectCloudreve);
+    const cloudreveOpen = $('#cloudreveOpen');
+    if (cloudreveOpen) cloudreveOpen.addEventListener('click', openCloudreve);
+    const cloudreveDisconnect = $('#cloudreveDisconnect');
+    if (cloudreveDisconnect) cloudreveDisconnect.addEventListener('click', () => {
+      state.cloudreve = { connected: false, server: '', user: '', token: '' };
+      renderCloudreve();
+      const status = $('#cloudreveStatus');
+      if (status) status.innerHTML = '<p>已断开连接。</p>';
+    });
+    const wallpaperChoose = $('#wallpaperChoose');
+    if (wallpaperChoose) wallpaperChoose.addEventListener('click', chooseWallpaper);
+    const wallpaperApply = $('#wallpaperApply');
+    if (wallpaperApply) wallpaperApply.addEventListener('click', applyWallpaper);
+    const listeningImport = $('#listeningImport');
+    if (listeningImport) listeningImport.addEventListener('click', importListening);
+    $$('[data-listening-category]').forEach((button) => button.addEventListener('click', async () => {
+      state.listeningCategory = button.dataset.listeningCategory || 'textbook';
+      await renderListening();
+    }));
+    const listeningList = $('#listeningList');
+    if (listeningList) listeningList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-listening-delete]');
+      if (button) deleteListening(button.dataset.listeningDelete);
+    });
     const widgetSizeInput = $('#settingsWidgetSize');
     if (widgetSizeInput) widgetSizeInput.addEventListener('input', () => {
       const label = $('#settingsWidgetSizeValue');
       if (label) label.textContent = widgetSizeInput.value;
     });
+    const changeDataDir = $('#settingsChangeDataDir');
+    if (changeDataDir) changeDataDir.addEventListener('click', async () => {
+      const result = await api.chooseDataDir?.();
+      if (!result || result.canceled) return;
+      if (!result.ok) {
+        showToast(result.error || '更改数据目录失败', { type: 'error', duration: 6000 });
+        return;
+      }
+      const pathNode = $('#settingsDataPath');
+      if (pathNode) pathNode.textContent = result.dataDir;
+      showToast('数据目录已更改，请完全退出软件后重新打开。', { type: 'success', duration: 8000, title: '需要重启' });
+    });
+
     const clockFloatSizeInput = $('#settingsClockFloatSize');
     if (clockFloatSizeInput) clockFloatSizeInput.addEventListener('input', () => {
       const value = Math.max(160, Math.min(480, Math.round(Number(clockFloatSizeInput.value) || 260)));
@@ -4654,6 +4742,10 @@
     if (widgetEnabled) widgetEnabled.checked = widget.enabled;
     const adminPassword = $('#settingsAdminPassword');
     if (adminPassword) adminPassword.value = adminPasswordValue();
+    if (api.getDataLocation) api.getDataLocation().then((res) => {
+      const pathNode = $('#settingsDataPath');
+      if (pathNode) pathNode.textContent = (res && res.dataDir) || '读取失败';
+    }).catch(() => {});
     const clockFloatSize = $('#settingsClockFloatSize');
     if (clockFloatSize) clockFloatSize.value = String(Number(state.settings.clockFloatSize) || 260);
     const clockFloatSizeValue = $('#settingsClockFloatSizeValue');
@@ -5010,6 +5102,166 @@
   function timerText(seconds) {
     const total = Math.max(0, Math.ceil(seconds));
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  /* ---------------- Cloudreve 云盘 ---------------- */
+
+  function renderCloudreve() {
+    const server = $('#cloudreveServer');
+    const user = $('#cloudreveUser');
+    if (server && !server.value) server.value = state.cloudreve.server || '';
+    if (user && !user.value) user.value = state.cloudreve.user || '';
+    const badge = $('#cloudreveBadge');
+    if (badge) badge.innerHTML = `${icon('folder')}<strong>${state.cloudreve.connected ? '已连接' : '未连接'}</strong>`;
+    const open = $('#cloudreveOpen');
+    const disconnect = $('#cloudreveDisconnect');
+    if (open) open.disabled = !state.cloudreve.connected;
+    if (disconnect) disconnect.disabled = !state.cloudreve.connected;
+  }
+
+  async function connectCloudreve() {
+    const button = $('#cloudreveConnect');
+    const status = $('#cloudreveStatus');
+    const server = $('#cloudreveServer')?.value.trim() || '';
+    const user = $('#cloudreveUser')?.value.trim() || '';
+    const password = $('#cloudrevePassword')?.value || '';
+    if (!server || !user || !password) {
+      showToast('请填写 Cloudreve 服务器地址、账号和密码。', { type: 'warn' });
+      return;
+    }
+    if (button) button.disabled = true;
+    if (status) status.innerHTML = '<p><span class="spinner"></span>正在验证 Cloudreve 账号…</p>';
+    try {
+      const result = await api.connectCloudreve?.({ server, user, password });
+      if (!result || !result.ok) {
+        if (status) status.innerHTML = `<p class="cloudreve-error">${esc((result && result.error) || '连接失败')}</p>`;
+        return;
+      }
+      state.cloudreve = { connected: true, server: result.server, user: result.user, token: result.token };
+      const passwordInput = $('#cloudrevePassword');
+      if (passwordInput) passwordInput.value = '';
+      if (status) status.innerHTML = `<p class="cloudreve-ok">已连接 ${esc(result.server)}（${esc(result.user)}）。密码未保存。</p>`;
+      renderCloudreve();
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function openCloudreve() {
+    if (!state.cloudreve.connected) return;
+    api.openExternal(state.cloudreve.server).then((result) => {
+      if (result && !result.ok) showToast(result.error || '无法打开云盘', { type: 'warn' });
+    });
+  }
+
+  /* ---------------- 桌面壁纸 ---------------- */
+
+  function renderWallpaper() {
+    const apply = $('#wallpaperApply');
+    if (apply) apply.disabled = !state.wallpaper;
+  }
+
+  async function chooseWallpaper() {
+    if (!api.chooseWallpaper) return;
+    const result = await api.chooseWallpaper();
+    if (!result || result.canceled) return;
+    if (!result.ok) {
+      showToast(result.error || '选择壁纸失败', { type: 'error' });
+      return;
+    }
+    state.wallpaper = result;
+    const preview = $('#wallpaperPreview');
+    const status = $('#wallpaperStatus');
+    if (preview) {
+      preview.innerHTML = result.video
+        ? `<video id="wallpaperMedia" src="${attr(result.url)}" muted autoplay loop playsinline></video>`
+        : `<img id="wallpaperMedia" src="${attr(result.url)}" alt="壁纸预览">`;
+    }
+    if (status) status.textContent = `${result.name} · ${result.video ? '取当前帧作为静态壁纸' : '图片壁纸'}`;
+    renderWallpaper();
+  }
+
+  async function applyWallpaper() {
+    if (!state.wallpaper) return;
+    const media = $('#wallpaperMedia');
+    if (!media) return;
+    if (media.tagName === 'VIDEO' && media.readyState < 2) {
+      showToast('视频还没有加载出画面，请稍后再试。', { type: 'warn' });
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920;
+    canvas.height = 1080;
+    const ctx = canvas.getContext('2d');
+    const width = media.videoWidth || media.naturalWidth || 1920;
+    const height = media.videoHeight || media.naturalHeight || 1080;
+    const scale = Math.max(canvas.width / width, canvas.height / height);
+    const drawWidth = width * scale;
+    const drawHeight = height * scale;
+    try {
+      ctx.drawImage(media, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+    } catch (error) {
+      showToast(`无法读取壁纸画面：${error.message}`, { type: 'error' });
+      return;
+    }
+    const result = await api.applyWallpaper?.(canvas.toDataURL('image/png'));
+    if (!result || !result.ok) {
+      showToast((result && result.error) || '设置壁纸失败', { type: 'error', duration: 6000 });
+      return;
+    }
+    const status = $('#wallpaperStatus');
+    if (status) status.textContent = '已设置为 Windows 桌面壁纸';
+    showToast('桌面壁纸已更新。', { type: 'success' });
+  }
+
+  /* ---------------- 英语听力 ---------------- */
+
+  async function loadListening() {
+    if (!api.listListening) return [];
+    const result = await api.listListening();
+    state.listening = result && result.ok && Array.isArray(result.items) ? result.items : [];
+    return state.listening;
+  }
+
+  async function renderListening() {
+    if (!state.listening.length) await loadListening();
+    const list = $('#listeningList');
+    if (!list) return;
+    $$('[data-listening-category]').forEach((button) => button.classList.toggle('is-active', button.dataset.listeningCategory === state.listeningCategory));
+    const items = state.listening.filter((item) => item.category === state.listeningCategory);
+    if (!items.length) {
+      list.innerHTML = `<div class="politics-empty"><span>${icon('wifi')}</span><strong>暂无听力</strong><p>点击右上角「上传听力音频」添加。</p></div>`;
+      return;
+    }
+    list.innerHTML = items.map((item) => `<div class="listening-item">
+      <div class="listening-item-head"><span class="listening-icon">${icon('wifi')}</span><div><strong>${esc(item.name)}</strong><small>${esc(item.category === 'textbook' ? '课本单元单词' : item.category === 'exam' ? '试卷听力' : '3500 听力')} · ${(item.size / 1024 / 1024).toFixed(1)} MB</small></div><button type="button" class="listening-delete" data-listening-delete="${attr(item.id)}">${icon('trash')}</button></div>
+      <audio controls preload="none" src="${attr(item.url || '')}"></audio>
+    </div>`).join('');
+  }
+
+  async function importListening() {
+    if (!api.importListening) return;
+    const result = await api.importListening({ category: state.listeningCategory });
+    if (!result || result.canceled) return;
+    if (!result.ok) {
+      showToast(result.error || '导入听力失败', { type: 'error' });
+      return;
+    }
+    state.listening.unshift(result.item);
+    await renderListening();
+    showToast(`已添加听力：${result.item.name}`, { type: 'success' });
+  }
+
+  async function deleteListening(id) {
+    if (!api.deleteListening) return;
+    if (!window.confirm('确定删除这段听力吗？')) return;
+    const result = await api.deleteListening(id);
+    if (!result || !result.ok) {
+      showToast((result && result.error) || '删除失败', { type: 'error' });
+      return;
+    }
+    state.listening = state.listening.filter((item) => item.id !== id);
+    await renderListening();
   }
 
   /* ---------------- 北京时间 ---------------- */
@@ -6859,7 +7111,7 @@
             <li><strong>函数图像 / 科学计算器</strong>：绘制多条函数曲线并缩放、拖动，鼠标靠近显示坐标；计算器支持三角函数、对数、幂等。</li>
             <li><strong>环境音量 / 英语往年题 / 英语网</strong>：麦克风检测自习/晨读声级；按外研版课本章节和题型用 AI 整理题目；英语网内置打开 cybertamin.xin/lang/en/。</li>
             <li><strong>时事政治</strong>：聚合人民网、新华网、中国新闻网、中国政府网等权威来源，按高考命题相关性筛选并最多展示 50 条，标注教材章节和命题角度。</li>
-            <li><strong>内置浏览器</strong>：默认打开 zz8zszy.cn，地址栏可访问其他网址并支持网页缩放；可在右侧加密保存账号密码，登录页自动填充。</li>
+            <li><strong>GlowSpark</strong>：默认打开 zz8zszy.cn，地址栏可访问其他网址并支持网页缩放；可在右侧加密保存账号密码，登录页自动填充。</li>
             <li><strong>展台 / 白板</strong>：展台支持 4K/1080P 采集、旋转/镜像、全屏重连和最高 500% 缩放；全屏展台/白板可调笔粗。白板缩小后四周仍可书写，画笔状态下双指不会连出直线。</li>
             <li><strong>科目投票</strong>：每天按日期为 13 个学科投票，查看结果需要管理员密码。</li>
             <li><strong>随机点名</strong>：导入 Excel/CSV 名单，可一次抽取多人、按可调权重抽取；后台可改名、调整权重、批量/指定删除。</li>
@@ -7036,6 +7288,9 @@
     if (page === 'phone') renderPhone();
     if (page === 'timer') renderTimer();
     if (page === 'clock') renderClock();
+    if (page === 'listening') renderListening();
+    if (page === 'wallpaper') renderWallpaper();
+    if (page === 'cloudreve') renderCloudreve();
     if (page === 'data') renderData();
     if (!options || options.scroll !== false) ui.mainScroll.scrollTop = 0;
   }

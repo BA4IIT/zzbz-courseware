@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -99,6 +99,18 @@
               <span class="nav-icon" data-icon="globe"></span>
               <span class="nav-text">英语网</span>
             </button>
+            <button type="button" class="nav-item" data-page="listening">
+              <span class="nav-icon" data-icon="wifi"></span>
+              <span class="nav-text">英语听力</span>
+            </button>
+            <button type="button" class="nav-item" data-page="wallpaper">
+              <span class="nav-icon" data-icon="image"></span>
+              <span class="nav-text">桌面壁纸</span>
+            </button>
+            <button type="button" class="nav-item" data-page="cloudreve">
+              <span class="nav-icon" data-icon="folder"></span>
+              <span class="nav-text">Cloudreve 云盘</span>
+            </button>
             <button type="button" class="nav-item" data-page="calculator">
               <span class="nav-icon" data-icon="calculator"></span>
               <span class="nav-text">科学计算器</span>
@@ -125,7 +137,7 @@
             </button>
             <button type="button" class="nav-item" data-page="browser">
               <span class="nav-icon" data-icon="globe"></span>
-              <span class="nav-text">内置浏览器</span>
+              <span class="nav-text">GlowSpark</span>
             </button>
             <button type="button" class="nav-item" data-page="timetable">
               <span class="nav-icon" data-icon="calendar"></span>
@@ -587,12 +599,12 @@
               </div>
             </section>
 
-            <!-- 内置浏览器 -->
+            <!-- GlowSpark -->
             <section class="page-panel" id="page-browser" data-panel="browser" hidden>
               <div class="page-heading">
                 <div>
                   <div class="page-eyebrow"><span></span> BUILT-IN BROWSER</div>
-                  <h1>内置浏览器</h1>
+                  <h1>GlowSpark</h1>
                   <p>默认打开 zz8zszy.cn，地址栏可自由访问其他页面；登录账号可加密保存在本机并自动填充。</p>
                 </div>
                 <div class="browser-head-badge"><strong>zz8zszy.cn</strong><span>默认起始页</span></div>
@@ -1295,6 +1307,64 @@
               </div>
             </section>
 
+            <!-- 英语听力 -->
+            <section class="page-panel" id="page-listening" data-panel="listening" hidden>
+              <div class="page-heading">
+                <div>
+                  <div class="page-eyebrow"><span></span> ENGLISH LISTENING</div>
+                  <h1>英语听力</h1>
+                  <p>上传自己的听力音频，按课本单元单词、试卷听力和 3500 听力分类播放。</p>
+                </div>
+                <button type="button" class="btn btn-primary" id="listeningImport"><span data-icon="upload"></span>上传听力音频</button>
+              </div>
+              <section class="listening-card">
+                <div class="listening-category-tabs">
+                  <button type="button" class="is-active" data-listening-category="textbook">课本单元单词听力（英语统编版）</button>
+                  <button type="button" data-listening-category="exam">试卷听力</button>
+                  <button type="button" data-listening-category="words">3500 听力</button>
+                </div>
+                <div class="listening-list" id="listeningList"><div class="politics-empty"><span data-icon="wifi"></span><strong>暂无听力</strong><p>点击右上角上传音频。</p></div></div>
+              </section>
+            </section>
+
+            <!-- 桌面壁纸 -->
+            <section class="page-panel" id="page-wallpaper" data-panel="wallpaper" hidden>
+              <div class="page-heading">
+                <div>
+                  <div class="page-eyebrow"><span></span> DESKTOP WALLPAPER</div>
+                  <h1>桌面壁纸</h1>
+                  <p>上传图片、GIF 或视频，把当前帧设为 Windows 桌面壁纸。</p>
+                </div>
+                <button type="button" class="btn btn-primary" id="wallpaperChoose"><span data-icon="upload"></span>选择壁纸</button>
+              </div>
+              <section class="wallpaper-card">
+                <div class="wallpaper-preview" id="wallpaperPreview"><div class="politics-empty"><span data-icon="image"></span><strong>尚未选择壁纸</strong><p>支持 JPG、PNG、BMP、WebP、GIF、MP4、WebM。</p></div></div>
+                <div class="wallpaper-actions"><button type="button" class="btn btn-primary" id="wallpaperApply" disabled><span data-icon="monitor"></span>设为桌面壁纸</button><span id="wallpaperStatus">GIF/视频会取当前帧设为静态壁纸</span></div>
+              </section>
+            </section>
+
+            <!-- Cloudreve 云盘 -->
+            <section class="page-panel" id="page-cloudreve" data-panel="cloudreve" hidden>
+              <div class="page-heading">
+                <div>
+                  <div class="page-eyebrow"><span></span> CLOUDREVE CLOUD</div>
+                  <h1>Cloudreve 云盘</h1>
+                  <p>输入自建 Cloudreve 服务器地址和账号，验证连接后在浏览器中打开云盘。</p>
+                </div>
+                <div class="cloudreve-status-badge" id="cloudreveBadge"><span data-icon="folder"></span><strong>未连接</strong></div>
+              </div>
+              <section class="cloudreve-card">
+                <div class="cloudreve-form">
+                  <label class="question-field"><span>服务器地址</span><input id="cloudreveServer" type="url" placeholder="https://pan.example.com" autocomplete="off"></label>
+                  <label class="question-field"><span>账号 / 邮箱</span><input id="cloudreveUser" type="text" placeholder="name@example.com" autocomplete="username"></label>
+                  <label class="question-field"><span>密码</span><input id="cloudrevePassword" type="password" placeholder="仅本次连接使用，不保存" autocomplete="current-password"></label>
+                  <button type="button" class="btn btn-primary" id="cloudreveConnect"><span data-icon="external"></span>连接云盘</button>
+                </div>
+                <div class="cloudreve-result" id="cloudreveStatus"><p>支持 Cloudreve v3 / v4 登录接口；密码只用于本次请求，不写入数据文件。</p></div>
+                <div class="cloudreve-actions"><button type="button" class="btn btn-light" id="cloudreveOpen" disabled><span data-icon="globe"></span>在浏览器中打开云盘</button><button type="button" class="btn btn-light" id="cloudreveDisconnect" disabled>断开连接</button></div>
+              </section>
+            </section>
+
             <!-- 北京时间 -->
             <section class="page-panel" id="page-clock" data-panel="clock" hidden>
               <div class="page-heading">
@@ -1410,6 +1480,13 @@
                   <label class="camera-clarity-field admin-password-setting"><span>管理员密码（投票结果 / 随机点名后台）</span><input id="settingsAdminPassword" type="password" maxlength="40" autocomplete="new-password" placeholder="默认 6767"></label>
                   <p class="settings-note">修改后请记住新密码；至少 4 个字符。</p>
                   <label class="camera-clarity-field clock-float-setting"><span>悬浮时间大小 <b id="settingsClockFloatSizeValue">260</b> px</span><input id="settingsClockFloatSize" type="range" min="160" max="480" step="10" value="260"></label>
+                  <div class="settings-database-block">
+                    <span class="panel-kicker">DATABASE LOCATION</span>
+                    <h3>数据目录</h3>
+                    <p id="settingsDataPath">读取中…</p>
+                    <button type="button" class="btn btn-light" id="settingsChangeDataDir"><span data-icon="folder"></span>更改数据目录</button>
+                    <p class="settings-note">会复制课件、API Key、浏览器凭据、听力和壁纸到新目录；更改后需重启软件生效。</p>
+                  </div>
                 </div>
               </section>
             </section>
@@ -1482,7 +1559,7 @@
                 </section>
 
                 <section class="data-card info-card">
-                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v2.3.3</span></div>
+                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.0.0</span></div>
                   <div class="about-brand">
                     <div class="about-mark"><img src="../assets/school-badge.png" alt="枣庄八中校徽"></div>
                     <div><strong>枣庄八中集成桌面教学系统</strong><span>课件管理 · 课堂互动 · 教学工具</span></div>
