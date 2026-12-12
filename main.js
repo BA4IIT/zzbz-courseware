@@ -69,7 +69,7 @@ try {
 }
 
 const APP_NAME = '枣庄八中集成桌面教学系统';
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.1.0';
 const UPDATE_REPO = 'BA4IIT/zzbz-courseware';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const BROWSER_HOME = 'https://zz8zszy.cn';
@@ -844,8 +844,66 @@ function listeningUrl(item) {
   return pathToFileURL(path.join(LISTENING_DIR, item.fileName)).href;
 }
 
+const AI_PROVIDERS = {
+  deepseek: { name: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat' },
+  doubao: { name: '豆包', url: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions', model: 'doubao-1-5-pro-32k-250115' },
+  qwen: { name: '通义千问', url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', model: 'qwen-plus' },
+  openai: { name: 'ChatGPT', url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
+  kimi: { name: 'Kimi', url: 'https://api.moonshot.cn/v1/chat/completions', model: 'moonshot-v1-8k' }
+};
+
 function getAiKeyPath() {
   return path.join(getDataDir(), 'deepseek-key.dat');
+}
+
+function getAiKeysPath() {
+  return path.join(getDataDir(), 'ai-keys.dat');
+}
+
+async function readAiProviderKeys() {
+  try {
+    const encoded = await fsp.readFile(getAiKeysPath(), 'utf8');
+    if (!encoded) return {};
+    if (!safeStorage.isEncryptionAvailable()) return {};
+    const parsed = JSON.parse(safeStorage.decryptString(Buffer.from(encoded.trim(), 'base64')));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (error) {
+    const legacy = await readAiKey();
+    return legacy.ok && legacy.key ? { deepseek: legacy.key } : {};
+  }
+}
+
+async function writeAiProviderKeys(keys) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('当前系统不支持安全密钥存储');
+  await ensureDataDir();
+  const encrypted = safeStorage.encryptString(JSON.stringify(keys || {})).toString('base64');
+  await atomicWrite(getAiKeysPath(), encrypted);
+}
+
+async function readAiProviderKey(provider) {
+  const key = (await readAiProviderKeys())[provider];
+  return typeof key === 'string' ? key : '';
+}
+
+async function saveAiProviderKey(provider, rawKey) {
+  const id = AI_PROVIDERS[provider] ? provider : 'deepseek';
+  const key = normalizeString(rawKey, 500).trim();
+  if (!key) return { ok: false, error: 'API Key 不能为空' };
+  const keys = await readAiProviderKeys();
+  keys[id] = key;
+  await writeAiProviderKeys(keys);
+  return { ok: true };
+}
+
+async function readSelectedAiSettings() {
+  try {
+    const raw = JSON.parse(await fsp.readFile(getLibraryPath(), 'utf8'));
+    const ai = raw && raw.settings && raw.settings.ai;
+    if (ai && typeof ai === 'object') return ai;
+  } catch (error) {
+    /* 使用默认 */
+  }
+  return {};
 }
 
 async function readAiKey() {
@@ -874,24 +932,39 @@ async function askDeepSeek(payload) {
   const request = payload && typeof payload === 'object' ? payload : { question: payload };
   const text = normalizeString(request.question, 12000);
   if (text.length < 1) return { ok: false, error: '请输入问题' };
-  const requestedModel = ['deepseek-chat', 'deepseek-reasoner'].includes(request.model) ? request.model : 'deepseek-chat';
-  const reasoning = ['fast', 'standard', 'deep'].includes(request.reasoning) ? request.reasoning : 'standard';
-  const model = reasoning === 'deep' ? 'deepseek-reasoner' : requestedModel;
+  const selected = await readSelectedAiSettings();
+  const provider = AI_PROVIDERS[request.provider]
+    ? request.provider
+    : (AI_PROVIDERS[selected.provider] ? selected.provider : 'deepseek');
+  const providerInfo = AI_PROVIDERS[provider];
+  const reasoning = ['fast', 'standard', 'deep'].includes(request.reasoning || selected.reasoning)
+    ? (request.reasoning || selected.reasoning)
+    : 'standard';
+  const requestedModel = normalizeString(request.model || selected.model, 200);
+  const model = provider === 'deepseek' && reasoning === 'deep'
+    ? 'deepseek-reasoner'
+    : (requestedModel || providerInfo.model);
   const maxTokens = Math.max(300, Math.min(8000, Number(request.maxTokens) || (reasoning === 'fast' ? 900 : reasoning === 'deep' ? 3600 : 1800)));
   const temperature = reasoning === 'fast' ? 0.5 : reasoning === 'deep' ? 0.2 : 0.35;
   const systemPrompt = reasoning === 'deep'
     ? '你是枣庄八中集成桌面教学系统的 AI 教学助手。请先分析问题的关键条件，再给出严谨、分步骤的解答；涉及公式时写清推导，涉及事实时不要编造，最后给出简明结论。'
     : '你是枣庄八中集成桌面教学系统的 AI 教学助手。请用简洁、准确、适合高中生理解的中文回答；涉及解题时先给思路，再给关键步骤，不要编造教材页码或事实。';
-  const stored = await readAiKey();
-  if (!stored.ok) return stored;
-  if (!stored.key) return { ok: false, error: '请先填写并保存 DeepSeek API Key' };
+  let apiKey = await readAiProviderKey(provider);
+  if (!apiKey) {
+    const stored = await readAiKey();
+    if (stored.ok && stored.key) apiKey = stored.key;
+  }
+  if (!apiKey) return { ok: false, error: `请先在通用设置中填写 ${providerInfo.name} API Key` };
+  const messageContent = Array.isArray(request.images) && request.images.length
+    ? [{ type: 'text', text }, ...request.images.slice(0, 4).map((url) => ({ type: 'image_url', image_url: { url } }))]
+    : text;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 70000);
   try {
-    const response = await net.fetch('https://api.deepseek.com/chat/completions', {
+    const response = await net.fetch(providerInfo.url, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${stored.key}`,
+        Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
         Accept: 'application/json'
       },
@@ -901,7 +974,7 @@ async function askDeepSeek(payload) {
         max_tokens: maxTokens,
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: text }
+          { role: 'user', content: messageContent }
         ]
       }),
       signal: controller.signal
@@ -911,16 +984,16 @@ async function askDeepSeek(payload) {
     try { data = JSON.parse(raw); } catch (error) { /* 非 JSON 响应 */ }
     if (!response.ok) {
       const apiMessage = data && data.error && data.error.message ? data.error.message : `HTTP ${response.status}`;
-      if (response.status === 401) return { ok: false, error: 'DeepSeek API Key 无效或已失效。' };
-      if (response.status === 402) return { ok: false, error: 'DeepSeek 账户余额不足，请充值后重试。' };
-      if (response.status === 429) return { ok: false, error: 'DeepSeek 请求过于频繁，请稍后再试。' };
-      return { ok: false, error: `DeepSeek 返回：${apiMessage}` };
+      if (response.status === 401) return { ok: false, error: `${providerInfo.name} API Key 无效或已失效。` };
+      if (response.status === 402) return { ok: false, error: `${providerInfo.name} 账户余额不足或未开通服务。` };
+      if (response.status === 429) return { ok: false, error: `${providerInfo.name} 请求过于频繁，请稍后再试。` };
+      return { ok: false, error: `${providerInfo.name} 返回：${apiMessage}` };
     }
     const answer = data && data.choices && data.choices[0] && data.choices[0].message
       ? String(data.choices[0].message.content || '').trim()
       : '';
-    if (!answer) return { ok: false, error: 'DeepSeek 没有返回有效回答。' };
-    return { ok: true, answer };
+    if (!answer) return { ok: false, error: `${providerInfo.name} 没有返回有效回答。` };
+    return { ok: true, answer, provider, model };
   } catch (error) {
     if (error && error.name === 'AbortError') return { ok: false, error: 'AI 回答超时，请稍后重试。' };
     return { ok: false, error: `AI 请求失败：${error.message}` };
@@ -937,6 +1010,7 @@ let annotationWindow = null;
 let tray = null;
 let isQuitting = false;
 let widgetConfig = { enabled: false, items: [], size: 220 };
+let cloudreveSession = null;
 
 function getLanAddress() {
   const candidates = [];
@@ -975,7 +1049,7 @@ async function startPhoneCast() {
   const page = await fsp.readFile(path.join(__dirname, 'src', 'phone-cast.html'), 'utf8');
   const server = https.createServer({ key: pems.private, cert: pems.cert }, (req, res) => {
     let parsed;
-    try { parsed = new URL(req.url || '/', `https://${req.headers.host || 'localhost'}`); } catch (error) { parsed = null; }
+    try { parsed = new URL(req.url || '/', 'https://' + (req.headers.host || 'localhost')); } catch (error) { parsed = null; }
     if (parsed && parsed.pathname === '/health') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ ok: true }));
@@ -1931,6 +2005,29 @@ function registerIpc() {
     const result = await readAiKey();
     return { ok: result.ok, hasKey: Boolean(result.ok && result.key) };
   });
+  ipcMain.handle('ai:provider-status', async () => {
+    const keys = await readAiProviderKeys();
+    return {
+      ok: true,
+      providers: Object.keys(AI_PROVIDERS).reduce((acc, key) => {
+        acc[key] = Boolean(keys[key]);
+        return acc;
+      }, {})
+    };
+  });
+  ipcMain.handle('ai:save-provider-key', async (_event, provider, key) => {
+    try {
+      return await saveAiProviderKey(provider, key);
+    } catch (error) {
+      return { ok: false, error: `保存 API Key 失败：${error.message}` };
+    }
+  });
+  ipcMain.handle('ai:clear-provider-key', async (_event, provider) => {
+    const keys = await readAiProviderKeys();
+    delete keys[provider];
+    await writeAiProviderKeys(keys);
+    return { ok: true };
+  });
   ipcMain.handle('ai:save-key', async (_event, key) => {
     try {
       return await saveAiKey(key);
@@ -2382,6 +2479,10 @@ function registerIpc() {
         id,
         name: normalizeString(payload && payload.title, 100) || path.basename(source, ext),
         category,
+        bookId: normalizeString(payload && payload.bookId, 80),
+        bookName: normalizeString(payload && payload.bookName, 120),
+        unit: normalizeString(payload && payload.unit, 160),
+        letter: normalizeString(payload && payload.letter, 20),
         fileName,
         size: stat.size,
         createdAt: new Date().toISOString()
@@ -2410,8 +2511,30 @@ function registerIpc() {
       let server = normalizeString(payload && payload.server, 500).trim().replace(/\/+$/, '');
       const user = normalizeString(payload && payload.user, 200).trim();
       const password = String((payload && payload.password) || '');
+      const davPath = normalizeString(payload && payload.davPath, 100) || '/dav';
       if (!server || !user || !password) return { ok: false, error: '请填写服务器地址、账号和密码。' };
       if (!/^https?:\/\//i.test(server)) server = `https://${server}`;
+      const davBase = `${server}${davPath.startsWith('/') ? davPath : `/${davPath}`}`.replace(/\/?$/, '/');
+      const authorization = `Basic ${Buffer.from(`${user}:${password}`, 'utf8').toString('base64')}`;
+      // Cloudreve 的 WebDAV 入口对 v3/v4 都兼容，优先用它完成连接和上传。
+      try {
+        const davResponse = await net.fetch(davBase, {
+          method: 'PROPFIND',
+          headers: { Authorization: authorization, Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' },
+          body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:getcontentlength/><d:resourcetype/></d:prop></d:propfind>'
+        });
+        if (davResponse.ok || davResponse.status === 207) {
+          const xml = await davResponse.text();
+          const files = [...xml.matchAll(/<d:href>([\s\S]*?)<\/d:href>/gi)]
+            .map((match) => decodeURIComponent(match[1].replace(/<[^>]+>/g, '').trim()))
+            .filter((href) => href && !href.endsWith('/'))
+            .slice(0, 200);
+          cloudreveSession = { mode: 'webdav', server, user, password, davBase };
+          return { ok: true, mode: 'webdav', server, user, davBase, files };
+        }
+      } catch (error) {
+        /* WebDAV 不通时回退 Cloudreve API 登录 */
+      }
       const body = { user, email: user, password };
       const endpoints = ['/api/v3/user/login', '/api/v4/user/login'];
       let lastError = '';
@@ -2427,16 +2550,43 @@ function registerIpc() {
           try { data = JSON.parse(text); } catch (error) { data = {}; }
           const token = data && data.data && (data.data.token || data.data.session || data.data.access_token);
           if (response.ok && token) {
-            return { ok: true, server, user, token: String(token) };
+            cloudreveSession = { mode: 'api', server, user, password, token: String(token) };
+            return { ok: true, mode: 'api', server, user, token: String(token), files: [] };
           }
           lastError = (data && (data.msg || data.message)) || `HTTP ${response.status}`;
         } catch (error) {
           lastError = error.message;
         }
       }
-      return { ok: false, error: `Cloudreve 登录失败：${lastError || '服务器未返回登录令牌'}` };
+      cloudreveSession = null;
+      return { ok: false, error: `Cloudreve 连接失败：${lastError || '请检查地址、账号、密码或 WebDAV 路径'}` };
     } catch (error) {
       return { ok: false, error: `连接 Cloudreve 失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('cloudreve:upload', async () => {
+    if (!cloudreveSession || cloudreveSession.mode !== 'webdav') {
+      return { ok: false, error: '当前连接不是 WebDAV 模式，无法直接上传文件。' };
+    }
+    try {
+      const picked = await dialog.showOpenDialog(mainWindow, { title: '选择要上传到云盘的文件', properties: ['openFile'] });
+      if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+      const filePath = picked.filePaths[0];
+      const stat = await fsp.stat(filePath);
+      if (stat.size > 300 * 1024 * 1024) return { ok: false, error: '文件不能超过 300 MB。' };
+      const name = path.basename(filePath);
+      const target = `${cloudreveSession.davBase}${encodeURIComponent(name)}`;
+      const authorization = `Basic ${Buffer.from(`${cloudreveSession.user}:${cloudreveSession.password}`, 'utf8').toString('base64')}`;
+      const response = await net.fetch(target, {
+        method: 'PUT',
+        headers: { Authorization: authorization, 'Content-Type': 'application/octet-stream' },
+        body: await fsp.readFile(filePath)
+      });
+      if (!response.ok) return { ok: false, error: `上传失败：HTTP ${response.status}` };
+      return { ok: true, name };
+    } catch (error) {
+      return { ok: false, error: `上传失败：${error.message}` };
     }
   });
 
@@ -2498,7 +2648,7 @@ function registerIpc() {
       await fsp.mkdir(target, { recursive: true });
       const existing = await fsp.readdir(target);
       if (existing.length > 0) return { ok: false, error: '请选择一个空文件夹，避免覆盖已有文件。' };
-      const files = ['courseware-library.json', 'deepseek-key.dat', 'browser-credentials.dat', 'listening-library.json'];
+      const files = ['courseware-library.json', 'deepseek-key.dat', 'ai-keys.dat', 'browser-credentials.dat', 'listening-library.json'];
       for (const name of files) {
         const source = path.join(STORAGE_DIR, name);
         if (fs.existsSync(source)) await fsp.copyFile(source, path.join(target, name));
@@ -2555,6 +2705,14 @@ function registerIpc() {
       if (widgetHidden && widgetWindow && !widgetWindow.isDestroyed() && widgetConfig.enabled) {
         widgetWindow.showInactive();
       }
+    }
+  });
+
+  ipcMain.handle('app:license', async () => {
+    try {
+      return { ok: true, text: await fsp.readFile(path.join(__dirname, 'LICENSE'), 'utf8') };
+    } catch (error) {
+      return { ok: false, error: '读取开源许可失败' };
     }
   });
 

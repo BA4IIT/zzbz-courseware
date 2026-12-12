@@ -28,9 +28,10 @@ GitHub 仓库：<https://github.com/BA4IIT/zzbz-courseware>
 - **北京时间**：钟表/数字两种样式，支持全屏和悬浮显示；悬浮大小可在通用设置中实时调整（160—480 px）。
 - **英语往年题**：按外研版课本、章节和题型，调用 DeepSeek 整理题目，标注题目类型和来源说明。
 - **英语网**：内置页面打开 `https://cybertamin.xin/lang/en/`，地址栏可输入其他网址，支持后退、前进、刷新、回首页和系统浏览器打开。
-- **英语听力**：可上传 MP3/WAV/M4A 等音频，按课本单元单词、试卷听力、3500 听力分类播放。
+- **英语听力**：可上传 MP3/WAV/M4A 等音频，按课本单元单词、试卷听力、3500 听力分类播放；上传时可标记课本、单元和字母并按课本—单元查找。
 - **桌面壁纸**：可上传图片、GIF 或视频并设置为 Windows 桌面壁纸（GIF/视频取当前帧）。
-- **Cloudreve 云盘**：填写服务器地址、账号和密码验证连接后打开云盘。
+- **Cloudreve 云盘**：优先用 WebDAV `/dav` 连接，支持浏览根目录和上传文件；也可回退 API 登录。
+- **多 AI 服务商**：通用设置可分别填写 DeepSeek、豆包、通义千问、ChatGPT、Kimi 的 API Key，AI 问答/翻译/识图会使用所选服务商。
 - **数据目录**：可在通用设置中迁移数据目录，重启后生效。
 - **环境音量**：用麦克风实时显示相对分贝，分自习课/晨读课两个场景提示。
 - **触屏手势**：白板/展台在鼠标模式下支持双指外扩放大、内收缩小；GlowSpark支持左右滑动返回/前进。
@@ -64,7 +65,7 @@ GitHub 仓库：<https://github.com/BA4IIT/zzbz-courseware>
 
 最新安装包与使用说明见 **[Releases](https://github.com/BA4IIT/zzbz-courseware/releases/latest)**：
 
-- 安装包：`zzbz-courseware-3.0.0-setup.exe`
+- 安装包：`zzbz-courseware-3.1.0-setup.exe`
 - 使用说明：`usage.txt`
 
 安装包约 130 MB，因超过 GitHub 单文件 100 MB 限制，作为 Release 附件发布，不进入 Git 历史。安装程序支持自选安装目录，并在安装完成后创建桌面和开始菜单快捷方式。

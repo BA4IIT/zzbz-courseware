@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -908,13 +908,16 @@
               <div class="ai-layout">
                 <section class="ai-card">
                   <div class="ai-key-bar">
-                    <label class="question-field"><span>DeepSeek API Key</span><input id="aiKeyInput" type="password" placeholder="sk-••••••••••••••••" autocomplete="off" spellcheck="false"></label>
+                    <div class="ai-options-row">
+                      <label class="question-field"><span>AI 服务商</span><select id="aiProvider"><option value="deepseek">DeepSeek</option><option value="doubao">豆包</option><option value="qwen">通义千问</option><option value="openai">ChatGPT</option><option value="kimi">Kimi</option></select></label>
+                      <label class="question-field"><span>API Key</span><input id="aiKeyInput" type="password" placeholder="填写所选服务商的 API Key" autocomplete="off" spellcheck="false"></label>
+                    </div>
                     <button type="button" class="btn btn-light" id="aiSaveKey">保存 Key</button>
                     <button type="button" class="text-button small" id="aiClearKey">清除</button>
                   </div>
                   <div class="ai-key-status" id="aiKeyStatus"><span></span>正在读取 API Key 状态…</div>
                   <div class="ai-options-row">
-                    <label class="question-field"><span>AI 模型</span><select id="aiModel"><option value="deepseek-chat">DeepSeek Chat（通用）</option><option value="deepseek-reasoner">DeepSeek Reasoner（推理）</option></select></label>
+                    <label class="question-field"><span>AI 模型</span><input id="aiModel" type="text" list="aiModelOptions" placeholder="deepseek-chat" autocomplete="off"><datalist id="aiModelOptions"></datalist></label>
                     <label class="question-field"><span>推理等级</span><select id="aiReasoning"><option value="fast">快速</option><option value="standard">标准</option><option value="deep">深度</option></select></label>
                   </div>
                   <label class="question-field"><span>想问什么？</span><textarea id="aiQuestion" rows="5" placeholder="例如：请用高中物理的方法解释为什么卫星在轨道上处于失重状态。"></textarea></label>
@@ -1323,6 +1326,12 @@
                   <button type="button" data-listening-category="exam">试卷听力</button>
                   <button type="button" data-listening-category="words">3500 听力</button>
                 </div>
+                <div class="listening-filter-row">
+                  <label class="question-field"><span>听力课本</span><select id="listeningBook"><option value="">全部课本</option></select></label>
+                  <label class="question-field"><span>听力单元</span><select id="listeningUnit"><option value="">全部单元</option></select></label>
+                  <label class="question-field"><span>字母</span><input id="listeningLetter" type="text" maxlength="8" placeholder="如 A 或 A-C"></label>
+                  <button type="button" class="btn btn-light" id="listeningFilter">查找</button>
+                </div>
                 <div class="listening-list" id="listeningList"><div class="politics-empty"><span data-icon="wifi"></span><strong>暂无听力</strong><p>点击右上角上传音频。</p></div></div>
               </section>
             </section>
@@ -1358,10 +1367,12 @@
                   <label class="question-field"><span>服务器地址</span><input id="cloudreveServer" type="url" placeholder="https://pan.example.com" autocomplete="off"></label>
                   <label class="question-field"><span>账号 / 邮箱</span><input id="cloudreveUser" type="text" placeholder="name@example.com" autocomplete="username"></label>
                   <label class="question-field"><span>密码</span><input id="cloudrevePassword" type="password" placeholder="仅本次连接使用，不保存" autocomplete="current-password"></label>
+                  <label class="question-field"><span>WebDAV 路径</span><input id="cloudreveDavPath" type="text" value="/dav" autocomplete="off"></label>
                   <button type="button" class="btn btn-primary" id="cloudreveConnect"><span data-icon="external"></span>连接云盘</button>
                 </div>
                 <div class="cloudreve-result" id="cloudreveStatus"><p>支持 Cloudreve v3 / v4 登录接口；密码只用于本次请求，不写入数据文件。</p></div>
-                <div class="cloudreve-actions"><button type="button" class="btn btn-light" id="cloudreveOpen" disabled><span data-icon="globe"></span>在浏览器中打开云盘</button><button type="button" class="btn btn-light" id="cloudreveDisconnect" disabled>断开连接</button></div>
+                <div class="cloudreve-actions"><button type="button" class="btn btn-primary" id="cloudreveUpload" disabled><span data-icon="upload"></span>上传文件到云盘</button><button type="button" class="btn btn-light" id="cloudreveOpen" disabled><span data-icon="globe"></span>在浏览器中打开云盘</button><button type="button" class="btn btn-light" id="cloudreveDisconnect" disabled>断开连接</button></div>
+                <div class="cloudreve-files" id="cloudreveFiles"></div>
               </section>
             </section>
 
@@ -1439,10 +1450,13 @@
                 <section class="settings-card">
                   <div class="panel-head"><div><span class="panel-kicker">AI PROVIDER</span><h3>DeepSeek AI</h3></div><span class="settings-saved" id="settingsSavedBadge">仅保存在本机</span></div>
                   <div class="settings-body">
-                    <label class="question-field"><span>DeepSeek API Key</span><input id="settingsAiKey" type="password" placeholder="sk-••••••••••••••••" autocomplete="off" spellcheck="false"></label>
+                    <div class="settings-grid">
+                      <label class="question-field"><span>AI 服务商</span><select id="settingsAiProvider"><option value="deepseek">DeepSeek</option><option value="doubao">豆包</option><option value="qwen">通义千问</option><option value="openai">ChatGPT</option><option value="kimi">Kimi</option></select></label>
+                      <label class="question-field"><span>所选服务商 API Key</span><input id="settingsAiKey" type="password" placeholder="填写后保存" autocomplete="off" spellcheck="false"></label>
+                    </div>
                     <div class="settings-inline"><button type="button" class="btn btn-light" id="settingsSaveKey">保存 Key</button><button type="button" class="text-button small" id="settingsClearKey">清除 Key</button><span id="settingsKeyStatus">正在读取…</span></div>
                     <div class="settings-grid">
-                      <label class="question-field"><span>默认模型</span><select id="settingsAiModel"><option value="deepseek-chat">DeepSeek Chat（通用）</option><option value="deepseek-reasoner">DeepSeek Reasoner（推理）</option></select></label>
+                      <label class="question-field"><span>默认模型</span><input id="settingsAiModel" type="text" placeholder="deepseek-chat" autocomplete="off"></label>
                       <label class="question-field"><span>默认推理等级</span><select id="settingsAiReasoning"><option value="fast">快速</option><option value="standard">标准</option><option value="deep">深度</option></select></label>
                     </div>
                     <p class="settings-note">AI 解答、翻译、图片转文字、时事政治和弹幕分析均使用这里的 API Key 与默认模型；具体页面可以临时切换模型。</p>
@@ -1559,7 +1573,7 @@
                 </section>
 
                 <section class="data-card info-card">
-                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.0.0</span></div>
+                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.1.0</span></div>
                   <div class="about-brand">
                     <div class="about-mark"><img src="../assets/school-badge.png" alt="枣庄八中校徽"></div>
                     <div><strong>枣庄八中集成桌面教学系统</strong><span>课件管理 · 课堂互动 · 教学工具</span></div>
@@ -1586,7 +1600,7 @@
             <i></i>
             <span>关键词提供：桑晨皓、任泽昱</span>
             <i></i>
-            <span>使用 AI：Deepseek-V4.1pro</span>
+            <button type="button" class="statusbar-link" data-open-license>MIT 开源许可</button>
             <i></i>
             <button type="button" class="statusbar-link" data-open-help>使用说明</button>
             <a class="statusbar-email" href="mailto:ba4iitqrz@163.com" data-email="ba4iitqrz@163.com" title="点击联系开发者">开发者邮箱：ba4iitqrz@163.com</a>

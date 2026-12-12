@@ -105,8 +105,8 @@
     async checkUpdate() {
       return {
         ok: true,
-        currentVersion: '3.0.0',
-        latestVersion: '3.0.0',
+        currentVersion: '3.1.0',
+        latestVersion: '3.1.0',
         isLatest: true,
         updateAvailable: false,
         releaseUrl: 'https://github.com/BA4IIT/zzbz-courseware/releases',
@@ -126,6 +126,9 @@
     },
     ai: {
       async status() { return { ok: true, hasKey: false }; },
+    async providerStatus() { return { ok: true, providers: {} }; },
+    async saveProviderKey() { return { ok: false, error: '预览模式不支持保存。' }; },
+    async clearProviderKey() { return { ok: true }; },
       async saveKey() { return { ok: false, error: '浏览器预览模式不能保存 API Key。' }; },
       async clearKey() { return { ok: true }; },
       async ask() { return { ok: false, error: '浏览器预览模式不能调用 DeepSeek，请使用桌面程序。' }; },
@@ -147,6 +150,7 @@
     async chooseWallpaper() { return { ok: false, error: '浏览器预览模式不支持设置桌面壁纸。' }; },
     async applyWallpaper() { return { ok: false }; },
     async connectCloudreve() { return { ok: false, error: '浏览器预览模式不支持连接云盘。' }; },
+    async uploadCloudreve() { return { ok: false }; },
     async resizeClockFloat() { return { ok: false }; },
     async openAnnotationOverlay() { return { ok: false, error: '浏览器预览模式不支持上层批注。' }; },
     async setWindowFullscreen() { return { ok: false }; },
@@ -177,7 +181,7 @@
       return {
         ok: true,
         name: '枣庄八中集成桌面教学系统',
-        version: '3.0.0',
+        version: '3.1.0',
         dataDir: '浏览器预览模式',
         libraryPath: 'localStorage',
         electron: '-',

@@ -494,8 +494,11 @@
     clockTicker: 0,
     listening: [],
     listeningCategory: 'textbook',
+    listeningBook: '',
+    listeningUnit: '',
+    listeningLetter: '',
     wallpaper: null,
-    cloudreve: { connected: false, server: '', user: '', token: '' },
+    cloudreve: { connected: false, server: '', user: '', token: '', mode: '', davBase: '', files: [] },
     lastPickedNames: [],
     updateChecking: false,
     updateDownloading: false,
@@ -1277,7 +1280,7 @@
     $('#storageRing').style.background = `conic-gradient(#4b96d7 ${percent}%, #e8f2fb ${percent}%)`;
 
     const version = $('#appVersion');
-    if (version) version.textContent = `v${state.appInfo?.version || '3.0.0'}`;
+    if (version) version.textContent = `v${state.appInfo?.version || '3.1.0'}`;
     const hint = $('#clearDemoHint');
     if (hint) hint.textContent = `移除所有带「示例」标记的记录（${demoCount} 份）`;
     const clearDemoButton = $('#clearDemoButtonData');
@@ -1332,10 +1335,31 @@
           ${entry.p ? `<span class="vocab-phonetic">${esc(entry.p)}</span>` : ''}
         </div>
         <p class="vocab-meaning">${esc(entry.m || '暂无释义')}</p>
+        <button type="button" class="vocab-ai-sentence" data-ai-sentence="${attr(entry.w)}">${icon('sparkles')}AI 造句</button>
+        <div class="vocab-ai-sentence-result" data-sentence-result="${attr(entry.w)}" hidden></div>
       </article>`).join('');
     }
     const more = $('#vocabMoreWrap');
     if (more) more.hidden = list.length <= state.vocabLimit;
+  }
+
+  async function generateWordSentence(word) {
+    const resultBox = $(`[data-sentence-result="${CSS.escape(word)}"]`);
+    if (!resultBox) return;
+    resultBox.hidden = false;
+    resultBox.textContent = 'AI 正在用这个单词造句…';
+    const entry = WORDS.find((item) => String(item.w).toLowerCase() === String(word).toLowerCase());
+    const response = await api.ai?.ask?.({
+      question: `请用高中英语 3500 词中的单词 "${word}"${entry && entry.m ? `（释义：${entry.m}）` : ''} 造一个自然、适合高中生的英文句子，并给出中文翻译和一句简短用法说明。只输出这三部分。`,
+      provider: aiSettings().provider,
+      model: aiSettings().model,
+      reasoning: aiSettings().reasoning
+    });
+    if (!response || !response.ok) {
+      resultBox.textContent = (response && response.error) || 'AI 造句失败';
+      return;
+    }
+    resultBox.textContent = response.answer;
   }
 
   function renderVocab() {
@@ -1578,6 +1602,11 @@
         setVocabQuery(vocabSearch.value);
       });
     }
+    const vocabResults = $('#vocabResults');
+    if (vocabResults) vocabResults.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-ai-sentence]');
+      if (button) generateWordSentence(button.dataset.aiSentence);
+    });
     const vocabMore = $('#vocabMoreButton');
     if (vocabMore) {
       vocabMore.addEventListener('click', () => {
@@ -1674,10 +1703,26 @@
     }).filter(Boolean);
   }
 
+  const AI_PROVIDERS = [
+    { id: 'deepseek', name: 'DeepSeek', model: 'deepseek-chat', models: ['deepseek-chat', 'deepseek-reasoner'] },
+    { id: 'doubao', name: '豆包', model: 'doubao-1-5-pro-32k-250115', models: ['doubao-1-5-pro-32k-250115', 'doubao-1-5-vision-pro-32k-250115'] },
+    { id: 'qwen', name: '通义千问', model: 'qwen-plus', models: ['qwen-plus', 'qwen-max', 'qwen-vl-max'] },
+    { id: 'openai', name: 'ChatGPT', model: 'gpt-4o-mini', models: ['gpt-4o-mini', 'gpt-4o'] },
+    { id: 'kimi', name: 'Kimi', model: 'moonshot-v1-8k', models: ['moonshot-v1-8k', 'moonshot-v1-32k', 'kimi-latest'] }
+  ];
+
+  function aiProviderInfo(id) {
+    return AI_PROVIDERS.find((item) => item.id === id) || AI_PROVIDERS[0];
+  }
+
   function normalizeAiSettings(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
+    const provider = AI_PROVIDERS.some((item) => item.id === source.provider) ? source.provider : 'deepseek';
+    const info = aiProviderInfo(provider);
+    const model = String(source.model || info.model).trim() || info.model;
     return {
-      model: ['deepseek-chat', 'deepseek-reasoner'].includes(source.model) ? source.model : 'deepseek-chat',
+      provider,
+      model,
       reasoning: ['fast', 'standard', 'deep'].includes(source.reasoning) ? source.reasoning : 'standard'
     };
   }
@@ -1901,7 +1946,7 @@
     if (content) {
       // 白板缩小后临时把内容层放大到 100/zoom，缩放后仍铺满整个画板，
       // 否则四周会露出舞台背景，鼠标/手指落下去无法继续书写。
-      if (board.name === 'whiteboard' && board.zoom < 1) {
+      if ((board.name === 'whiteboard' || board.name === 'camera') && board.zoom < 1) {
         content.style.width = `${100 / board.zoom}%`;
         content.style.height = `${100 / board.zoom}%`;
         content.style.transformOrigin = '0 0';
@@ -3470,12 +3515,30 @@
     if (aiOcrCleanup) aiOcrCleanup.addEventListener('click', cleanupOcrText);
     const aiOcrCopy = $('#aiOcrCopy');
     if (aiOcrCopy) aiOcrCopy.addEventListener('click', copyOcrText);
+    const aiProvider = $('#aiProvider');
+    if (aiProvider) aiProvider.addEventListener('change', async () => {
+      const info = aiProviderInfo(aiProvider.value);
+      const modelInput = $('#aiModel');
+      if (modelInput) modelInput.value = info.model;
+      state.settings.ai = normalizeAiSettings({ provider: aiProvider.value, model: info.model, reasoning: $('#aiReasoning')?.value });
+      await persistLibrary();
+      renderAi();
+    });
     ['#aiModel', '#aiReasoning'].forEach((selector) => {
-      const select = $(selector);
-      if (select) select.addEventListener('change', async () => {
-        state.settings.ai = normalizeAiSettings({ model: $('#aiModel')?.value, reasoning: $('#aiReasoning')?.value });
+      const control = $(selector);
+      if (control) control.addEventListener('change', async () => {
+        state.settings.ai = normalizeAiSettings({ provider: $('#aiProvider')?.value, model: $('#aiModel')?.value, reasoning: $('#aiReasoning')?.value });
         await persistLibrary();
       });
+    });
+    const settingsAiProvider = $('#settingsAiProvider');
+    if (settingsAiProvider) settingsAiProvider.addEventListener('change', async () => {
+      const info = aiProviderInfo(settingsAiProvider.value);
+      const modelInput = $('#settingsAiModel');
+      if (modelInput) modelInput.value = info.model;
+      state.settings.ai = normalizeAiSettings({ provider: settingsAiProvider.value, model: info.model, reasoning: $('#settingsAiReasoning')?.value });
+      await persistLibrary();
+      renderSettings();
     });
     const politicsBookSelect = $('#politicsBookSelect');
     if (politicsBookSelect) politicsBookSelect.addEventListener('change', () => {
@@ -3534,9 +3597,11 @@
     if (cloudreveConnect) cloudreveConnect.addEventListener('click', connectCloudreve);
     const cloudreveOpen = $('#cloudreveOpen');
     if (cloudreveOpen) cloudreveOpen.addEventListener('click', openCloudreve);
+    const cloudreveUpload = $('#cloudreveUpload');
+    if (cloudreveUpload) cloudreveUpload.addEventListener('click', uploadCloudreve);
     const cloudreveDisconnect = $('#cloudreveDisconnect');
     if (cloudreveDisconnect) cloudreveDisconnect.addEventListener('click', () => {
-      state.cloudreve = { connected: false, server: '', user: '', token: '' };
+      state.cloudreve = { connected: false, server: '', user: '', token: '', mode: '', davBase: '', files: [] };
       renderCloudreve();
       const status = $('#cloudreveStatus');
       if (status) status.innerHTML = '<p>已断开连接。</p>';
@@ -3547,6 +3612,22 @@
     if (wallpaperApply) wallpaperApply.addEventListener('click', applyWallpaper);
     const listeningImport = $('#listeningImport');
     if (listeningImport) listeningImport.addEventListener('click', importListening);
+    const listeningBook = $('#listeningBook');
+    if (listeningBook) listeningBook.addEventListener('change', async () => {
+      state.listeningBook = listeningBook.value;
+      state.listeningUnit = '';
+      await renderListening();
+    });
+    const listeningUnit = $('#listeningUnit');
+    if (listeningUnit) listeningUnit.addEventListener('change', async () => {
+      state.listeningUnit = listeningUnit.value;
+      await renderListening();
+    });
+    const listeningFilter = $('#listeningFilter');
+    if (listeningFilter) listeningFilter.addEventListener('click', async () => {
+      state.listeningLetter = String($('#listeningLetter')?.value || '').trim().toUpperCase();
+      await renderListening();
+    });
     $$('[data-listening-category]').forEach((button) => button.addEventListener('click', async () => {
       state.listeningCategory = button.dataset.listeningCategory || 'textbook';
       await renderListening();
@@ -4276,7 +4357,7 @@
     try {
       const ai = aiSettings();
       const prompt = `你是高中英语命题与备考助手。请按以下分类提供 ${count} 道英语题目：\n教材：外研版 ${book?.name || ''}\n章节：${chapter}\n题目类型：${type}\n\n要求：\n1. 优先引用你确知的往年高考真题或公开模拟题；无法确认具体年份/来源时，必须明确写“模拟题（AI整理）”，不得编造年份、试卷名或出处。\n2. 每题必须标注【题目类型：${type}】，并给出题干、选项（如适用）、答案和简要解析。\n3. 题目难度贴近高中英语高考，围绕该章节主题和词汇。\n4. 用清晰的中文编号输出，不要输出与题目无关的说明。`;
-      const response = await api.ai.ask({ question: prompt, model: ai.model, reasoning: ai.reasoning });
+      const response = await api.ai.ask({ question: prompt, provider: ai.provider, model: ai.model, reasoning: ai.reasoning });
       if (!response || !response.ok) {
         if (result) result.innerHTML = `<div class="politics-empty"><span>${icon('alert')}</span><strong>查找失败</strong><p>${esc((response && response.error) || 'AI 请求失败')}</p></div>`;
         return;
@@ -4537,18 +4618,24 @@
       setAiStatus('当前版本不支持 AI 解答。', 'error');
       return;
     }
+    const ai = aiSettings();
+    const info = aiProviderInfo(ai.provider);
     try {
-      const result = await api.ai.status();
-      state.aiKeySaved = Boolean(result && result.hasKey);
-      setAiStatus(state.aiKeySaved ? 'API Key 已保存（加密存储）' : '尚未填写 DeepSeek API Key', state.aiKeySaved ? 'ok' : 'warn');
+      const result = await api.ai.providerStatus?.();
+      const providers = (result && result.providers) || {};
+      state.aiKeySaved = Boolean(providers[ai.provider]);
+      setAiStatus(state.aiKeySaved ? `${info.name} API Key 已保存（加密存储）` : `尚未填写 ${info.name} API Key`, state.aiKeySaved ? 'ok' : 'warn');
     } catch (error) {
       setAiStatus('读取 API Key 状态失败', 'error');
     }
-    const ai = aiSettings();
+    const provider = $('#aiProvider');
+    if (provider) provider.value = ai.provider;
     const model = $('#aiModel');
     const reasoning = $('#aiReasoning');
     if (model) model.value = ai.model;
     if (reasoning) reasoning.value = ai.reasoning;
+    const options = $('#aiModelOptions');
+    if (options) options.innerHTML = info.models.map((item) => `<option value="${attr(item)}"></option>`).join('');
     const fileName = $('#aiFileName');
     const removeFile = $('#aiRemoveFile');
     if (fileName) fileName.textContent = state.aiFile ? `${state.aiFile.name} · 已附加` : '未选择附件（支持 PDF / Word / Excel / TXT）';
@@ -4566,6 +4653,7 @@
     const ai = aiSettings();
     return {
       question,
+      provider: $('#aiProvider')?.value || ai.provider,
       model: $('#aiModel')?.value || ai.model,
       reasoning: $('#aiReasoning')?.value || ai.reasoning
     };
@@ -4573,7 +4661,7 @@
 
   async function aiRequest(question) {
     const request = currentAiRequest(question);
-    state.settings.ai = normalizeAiSettings({ model: request.model, reasoning: request.reasoning });
+    state.settings.ai = normalizeAiSettings({ provider: request.provider, model: request.model, reasoning: request.reasoning });
     persistLibrary();
     return api.ai.ask(request);
   }
@@ -4685,10 +4773,11 @@
     if (!input || !api.ai) return;
     const key = input.value.trim();
     if (!key) {
-      showToast('请输入 DeepSeek API Key。', { type: 'warn' });
+      showToast('请输入所选 AI 服务商的 API Key。', { type: 'warn' });
       return;
     }
-    const result = await api.ai.saveKey(key);
+    const provider = document.querySelector('#settingsAiProvider')?.value || aiSettings().provider;
+    const result = await api.ai.saveProviderKey?.(provider, key) || await api.ai.saveKey(key);
     if (!result || !result.ok) {
       showToast((result && result.error) || '保存失败', { type: 'error' });
       return;
@@ -4701,7 +4790,8 @@
 
   async function clearSettingsKey() {
     if (!api.ai) return;
-    await api.ai.clearKey();
+    const provider = document.querySelector('#settingsAiProvider')?.value || aiSettings().provider;
+    if (api.ai.clearProviderKey) await api.ai.clearProviderKey(provider); else await api.ai.clearKey();
     state.aiKeySaved = false;
     renderSettings();
     showToast('已清除 API Key。', { type: 'success' });
@@ -4727,8 +4817,10 @@
     const status = $('#settingsKeyStatus');
     if (status) {
       if (!api.ai) status.textContent = '当前版本不支持 AI';
-      else api.ai.status().then((result) => {
-        state.aiKeySaved = Boolean(result && result.hasKey);
+      else api.ai.providerStatus?.().then((result) => {
+        const providers = (result && result.providers) || {};
+        const selected = $('#settingsAiProvider')?.value || ai.provider;
+        state.aiKeySaved = Boolean(providers[selected]);
         status.textContent = state.aiKeySaved ? '已保存（加密）' : '未设置';
       }).catch(() => { status.textContent = '读取失败'; });
     }
@@ -4763,7 +4855,7 @@
   async function saveSettings() {
     const model = $('#settingsAiModel');
     const reasoning = $('#settingsAiReasoning');
-    state.settings.ai = normalizeAiSettings({ model: model?.value, reasoning: reasoning?.value });
+    state.settings.ai = normalizeAiSettings({ provider: $('#settingsAiProvider')?.value, model: model?.value, reasoning: reasoning?.value });
     state.settings.danmaku = normalizeDanmakuSettings({
       enabled: $('#settingsDanmakuEnabled')?.checked,
       speed: Number($('#settingsDanmakuSpeed')?.value),
@@ -4804,10 +4896,11 @@
     if (!api.ai || !input) return false;
     const key = input.value.trim();
     if (!key) {
-      if (showMessage) showToast('请先填写 DeepSeek API Key。', { type: 'warn' });
+      if (showMessage) showToast('请先填写所选 AI 服务商的 API Key。', { type: 'warn' });
       return false;
     }
-    const result = await api.ai.saveKey(key);
+    const provider = document.querySelector('#aiProvider')?.value || aiSettings().provider;
+    const result = await api.ai.saveProviderKey?.(provider, key) || await api.ai.saveKey(key);
     if (!result || !result.ok) {
       showToast((result && result.error) || '保存 API Key 失败', { type: 'error' });
       return false;
@@ -4815,7 +4908,7 @@
     input.value = '';
     state.aiKeySaved = true;
     setAiStatus('API Key 已保存（加密存储）', 'ok');
-    if (showMessage) showToast('DeepSeek API Key 已加密保存。', { type: 'success' });
+    if (showMessage) showToast('API Key 已加密保存。', { type: 'success' });
     return true;
   }
 
@@ -4830,7 +4923,7 @@
     if (!state.aiKeySaved) {
       const saved = await saveAiKeyFromForm(false);
       if (!saved) {
-        showToast('请先填写并保存 DeepSeek API Key。', { type: 'warn' });
+        showToast('请先在通用设置中填写所选 AI 服务商的 API Key。', { type: 'warn' });
         $('#aiKeyInput')?.focus();
         return;
       }
@@ -4871,7 +4964,8 @@
 
   async function clearAiKey() {
     if (!api.ai) return;
-    await api.ai.clearKey();
+    const provider = document.querySelector('#settingsAiProvider')?.value || aiSettings().provider;
+    if (api.ai.clearProviderKey) await api.ai.clearProviderKey(provider); else await api.ai.clearKey();
     state.aiKeySaved = false;
     setAiStatus('尚未填写 DeepSeek API Key', 'warn');
     showToast('已清除本机保存的 API Key。', { type: 'success' });
@@ -5115,8 +5209,17 @@
     if (badge) badge.innerHTML = `${icon('folder')}<strong>${state.cloudreve.connected ? '已连接' : '未连接'}</strong>`;
     const open = $('#cloudreveOpen');
     const disconnect = $('#cloudreveDisconnect');
+    const upload = $('#cloudreveUpload');
     if (open) open.disabled = !state.cloudreve.connected;
     if (disconnect) disconnect.disabled = !state.cloudreve.connected;
+    if (upload) upload.disabled = !state.cloudreve.connected || state.cloudreve.mode !== 'webdav';
+    const files = $('#cloudreveFiles');
+    if (files) {
+      const list = state.cloudreve.files || [];
+      files.innerHTML = list.length
+        ? list.slice(0, 80).map((name) => `<span>${esc(name)}</span>`).join('')
+        : (state.cloudreve.connected ? '<span>根目录暂无可显示文件</span>' : '');
+    }
   }
 
   async function connectCloudreve() {
@@ -5125,6 +5228,7 @@
     const server = $('#cloudreveServer')?.value.trim() || '';
     const user = $('#cloudreveUser')?.value.trim() || '';
     const password = $('#cloudrevePassword')?.value || '';
+    const davPath = $('#cloudreveDavPath')?.value.trim() || '/dav';
     if (!server || !user || !password) {
       showToast('请填写 Cloudreve 服务器地址、账号和密码。', { type: 'warn' });
       return;
@@ -5132,19 +5236,40 @@
     if (button) button.disabled = true;
     if (status) status.innerHTML = '<p><span class="spinner"></span>正在验证 Cloudreve 账号…</p>';
     try {
-      const result = await api.connectCloudreve?.({ server, user, password });
+      const result = await api.connectCloudreve?.({ server, user, password, davPath });
       if (!result || !result.ok) {
         if (status) status.innerHTML = `<p class="cloudreve-error">${esc((result && result.error) || '连接失败')}</p>`;
         return;
       }
-      state.cloudreve = { connected: true, server: result.server, user: result.user, token: result.token };
+      state.cloudreve = {
+        connected: true, server: result.server, user: result.user, token: result.token || '',
+        mode: result.mode || 'api', davBase: result.davBase || '', files: result.files || []
+      };
       const passwordInput = $('#cloudrevePassword');
       if (passwordInput) passwordInput.value = '';
-      if (status) status.innerHTML = `<p class="cloudreve-ok">已连接 ${esc(result.server)}（${esc(result.user)}）。密码未保存。</p>`;
+      if (status) status.innerHTML = `<p class="cloudreve-ok">已连接 ${esc(result.server)}（${esc(result.user)}），${result.mode === 'webdav' ? 'WebDAV 模式，可上传文件' : 'API 模式'}。密码未保存。</p>`;
       renderCloudreve();
     } finally {
       if (button) button.disabled = false;
     }
+  }
+
+  async function uploadCloudreve() {
+    if (!state.cloudreve.connected || state.cloudreve.mode !== 'webdav') return;
+    const status = $('#cloudreveStatus');
+    if (status) status.innerHTML = '<p>正在上传文件…</p>';
+    const result = await api.uploadCloudreve?.();
+    if (!result || !result.ok) {
+      if (result && result.canceled) {
+        if (status) status.innerHTML = '<p>已取消上传。</p>';
+        return;
+      }
+      if (status) status.innerHTML = `<p class="cloudreve-error">${esc((result && result.error) || '上传失败')}</p>`;
+      return;
+    }
+    state.cloudreve.files = [result.name, ...(state.cloudreve.files || [])];
+    if (status) status.innerHTML = `<p class="cloudreve-ok">已上传：${esc(result.name)}</p>`;
+    renderCloudreve();
   }
 
   function openCloudreve() {
@@ -5223,25 +5348,73 @@
     return state.listening;
   }
 
+  function listeningLetterMatch(value, filter) {
+    const letter = String(value || '').trim().toUpperCase();
+    const query = String(filter || '').trim().toUpperCase().replace(/\s/g, '');
+    if (!query) return true;
+    if (!letter) return false;
+    if (query.includes('-')) {
+      const [from, to] = query.split('-');
+      return letter >= from && letter <= (to || from);
+    }
+    return letter === query || letter.includes(query);
+  }
+
+  function renderListeningBooks() {
+    const books = englishBooks();
+    const bookSelect = $('#listeningBook');
+    const unitSelect = $('#listeningUnit');
+    if (!bookSelect || !unitSelect) return;
+    if (!bookSelect.dataset.ready) {
+      bookSelect.dataset.ready = '1';
+      bookSelect.innerHTML = `<option value="">全部课本</option>` + books.map((book) => `<option value="${attr(book.id)}">${esc(book.name)}</option>`).join('');
+    }
+    bookSelect.value = state.listeningBook;
+    const book = books.find((entry) => entry.id === state.listeningBook);
+    unitSelect.innerHTML = `<option value="">全部单元</option>` + (book ? book.chapters.map((chapter) => {
+      const name = typeof chapter === 'string' ? chapter : chapter.name;
+      return `<option value="${attr(name)}">${esc(name)}</option>`;
+    }).join('') : '');
+    unitSelect.value = state.listeningUnit;
+    const letter = $('#listeningLetter');
+    if (letter) letter.value = state.listeningLetter;
+  }
+
   async function renderListening() {
     if (!state.listening.length) await loadListening();
     const list = $('#listeningList');
     if (!list) return;
+    renderListeningBooks();
     $$('[data-listening-category]').forEach((button) => button.classList.toggle('is-active', button.dataset.listeningCategory === state.listeningCategory));
-    const items = state.listening.filter((item) => item.category === state.listeningCategory);
+    const items = state.listening.filter((item) => {
+      if (item.category !== state.listeningCategory) return false;
+      if (state.listeningBook && item.bookId !== state.listeningBook) return false;
+      if (state.listeningUnit && item.unit !== state.listeningUnit) return false;
+      return listeningLetterMatch(item.letter, state.listeningLetter);
+    });
     if (!items.length) {
-      list.innerHTML = `<div class="politics-empty"><span>${icon('wifi')}</span><strong>暂无听力</strong><p>点击右上角「上传听力音频」添加。</p></div>`;
+      list.innerHTML = `<div class="politics-empty"><span>${icon('wifi')}</span><strong>没有匹配的听力</strong><p>可以更换课本、单元或字母后重新查找。</p></div>`;
       return;
     }
     list.innerHTML = items.map((item) => `<div class="listening-item">
-      <div class="listening-item-head"><span class="listening-icon">${icon('wifi')}</span><div><strong>${esc(item.name)}</strong><small>${esc(item.category === 'textbook' ? '课本单元单词' : item.category === 'exam' ? '试卷听力' : '3500 听力')} · ${(item.size / 1024 / 1024).toFixed(1)} MB</small></div><button type="button" class="listening-delete" data-listening-delete="${attr(item.id)}">${icon('trash')}</button></div>
+      <div class="listening-item-head"><span class="listening-icon">${icon('wifi')}</span><div><strong>${esc(item.name)}</strong><small>${esc(item.category === 'textbook' ? '课本单元单词' : item.category === 'exam' ? '试卷听力' : '3500 听力')}${item.bookName ? ` · ${esc(item.bookName)}` : ''}${item.unit ? ` · ${esc(item.unit)}` : ''}${item.letter ? ` · 字母 ${esc(item.letter)}` : ''} · ${(item.size / 1024 / 1024).toFixed(1)} MB</small></div><button type="button" class="listening-delete" data-listening-delete="${attr(item.id)}">${icon('trash')}</button></div>
       <audio controls preload="none" src="${attr(item.url || '')}"></audio>
     </div>`).join('');
   }
 
   async function importListening() {
     if (!api.importListening) return;
-    const result = await api.importListening({ category: state.listeningCategory });
+    const books = englishBooks();
+    const book = books.find((entry) => entry.id === state.listeningBook);
+    const letterInput = $('#listeningLetter');
+    state.listeningLetter = String(letterInput?.value || '').trim().toUpperCase();
+    const result = await api.importListening({
+      category: state.listeningCategory,
+      bookId: state.listeningBook,
+      bookName: book ? book.name : '',
+      unit: state.listeningUnit,
+      letter: state.listeningLetter
+    });
     if (!result || result.canceled) return;
     if (!result.ok) {
       showToast(result.error || '导入听力失败', { type: 'error' });
@@ -7062,6 +7235,24 @@
     }
   }
 
+  async function openLicense() {
+    const result = await api.getLicense?.();
+    const text = result && result.ok ? result.text : 'MIT License\n\nCopyright (c) 2026 BA4IIT and contributors';
+    state.modal = 'license';
+    ui.modalLayer.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="licenseTitle">
+      <header class="modal-header">
+        <span class="modal-icon">${icon('fileText')}</span>
+        <div class="modal-heading"><h2 id="licenseTitle">MIT 开源许可</h2><p>本项目使用 MIT License，点击下方关闭。</p></div>
+        <button type="button" class="icon-button" data-close-modal aria-label="关闭">${icon('close')}</button>
+      </header>
+      <div class="modal-body"><pre class="license-text"></pre></div>
+      <footer class="modal-footer"><span class="modal-footer-note">${icon('shield')}Copyright (c) 2026 BA4IIT and contributors</span><div class="modal-footer-actions"><button type="button" class="btn btn-primary" data-close-modal>关闭</button></div></footer>
+    </div>`;
+    const pre = ui.modalLayer.querySelector('.license-text');
+    if (pre) pre.textContent = text;
+    ui.modalLayer.hidden = false;
+  }
+
   function openHelp() {
     state.modal = 'help';
     ui.modalLayer.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
@@ -7678,6 +7869,12 @@
       return;
     }
 
+    const licenseLink = event.target.closest('[data-open-license]');
+    if (licenseLink) {
+      event.preventDefault();
+      openLicense();
+      return;
+    }
     const helpLink = event.target.closest('[data-open-help]');
     if (helpLink) {
       event.preventDefault();

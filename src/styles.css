@@ -9049,6 +9049,8 @@ button.matrix-cell.has-value:hover {
   border-radius: 6px;
 }
 
+.license-text { max-height: 55vh; overflow: auto; margin: 0; padding: 12px; font-family: Consolas, "Microsoft YaHei", monospace; font-size: 10px; line-height: 1.7; color: #44647a; white-space: pre-wrap; word-break: break-word; background: #f8fcff; border: 1px solid #e6f1f9; border-radius: 8px; }
+
 .graph-coord-tooltip {
   position: absolute;
   z-index: 4;
@@ -9700,3 +9702,15 @@ body.camera-presentation .camera-card { background: #000 !important; }
 .cloudreve-result .cloudreve-error { color: #b75b5b; }
 .cloudreve-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 @media (max-width: 900px) { .cloudreve-form { grid-template-columns: 1fr; } }
+.listening-filter-row { display: grid; grid-template-columns: 1.2fr 1.4fr .7fr auto; align-items: end; gap: 8px; margin-bottom: 11px; }
+.listening-filter-row .question-field { margin: 0; }
+@media (max-width: 900px) { .listening-filter-row { grid-template-columns: 1fr 1fr; } }
+/* 3500 单词 AI 造句 */
+.vocab-ai-sentence { display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; padding: 4px 8px; font-family: var(--font); font-size: 7.5px; color: #397ba5; background: #f0f9ff; border: 1px solid #d9ecf8; border-radius: 6px; cursor: pointer; }
+.vocab-ai-sentence:hover { background: #e4f5ff; }
+.vocab-ai-sentence .icon-svg { width: 11px; height: 11px; }
+.vocab-ai-sentence-result { margin-top: 7px; padding: 8px; font-size: 8px; line-height: 1.75; color: #52718a; white-space: pre-wrap; background: #fbfdff; border-left: 2px solid #8dc4e2; border-radius: 5px; }
+.cloudreve-form { grid-template-columns: 1.3fr 1fr 1fr .7fr auto; }
+.cloudreve-files { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.cloudreve-files span { padding: 4px 7px; font-size: 7px; color: #6f8da3; background: #f4fbff; border: 1px solid #e4f1fa; border-radius: 5px; }
+@media (max-width: 900px) { .cloudreve-form { grid-template-columns: 1fr 1fr; } }
