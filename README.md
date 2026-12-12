@@ -65,7 +65,7 @@ GitHub 仓库：<https://github.com/BA4IIT/zzbz-courseware>
 
 最新安装包与使用说明见 **[Releases](https://github.com/BA4IIT/zzbz-courseware/releases/latest)**：
 
-- 安装包：`zzbz-courseware-3.1.0-setup.exe`
+- 安装包：`zzbz-courseware-3.2.0-setup.exe`
 - 使用说明：`usage.txt`
 
 安装包约 130 MB，因超过 GitHub 单文件 100 MB 限制，作为 Release 附件发布，不进入 Git 历史。安装程序支持自选安装目录，并在安装完成后创建桌面和开始菜单快捷方式。
@@ -126,7 +126,7 @@ npm run dist
 
 ## 许可证
 
-本项目使用 [MIT License](LICENSE) 开源。
+本项目使用 [MIT License](LICENSE) 开源，版权方为“枣庄八中桌面集成教学系统开发组”。
 
 MIT 允许使用、复制、修改、合并、发布、分发、再许可和销售软件副本；再分发时需保留版权和许可声明。
 

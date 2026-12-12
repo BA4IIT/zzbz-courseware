@@ -1,10 +1,10 @@
 {
     "name": "zzbz-courseware-app",
     "productName": "枣庄八中集成桌面教学系统",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "description": "枣庄八中集成桌面教学系统 · 九大学科三年教材本地课件资源管理",
     "main": "main.js",
-    "author": "枣庄市第八中学",
+    "author": "枣庄八中桌面集成教学系统开发组",
     "contributors": [
         {
             "name": "陈凯阳",
@@ -36,7 +36,7 @@
     "build": {
         "appId": "cn.edu.zzbz.courseware",
         "productName": "枣庄八中集成桌面教学系统",
-        "copyright": "Copyright © 2026 枣庄市第八中学",
+        "copyright": "Copyright © 2026 枣庄八中桌面集成教学系统开发组",
         "asar": true,
         "directories": {
             "output": "release"

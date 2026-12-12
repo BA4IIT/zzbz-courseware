@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const { app, BrowserWindow, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, Menu, screen, session, safeStorage, desktopCapturer } = require('electron');
 const archiver = require('archiver');
@@ -69,7 +69,7 @@ try {
 }
 
 const APP_NAME = '枣庄八中集成桌面教学系统';
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.2.0';
 const UPDATE_REPO = 'BA4IIT/zzbz-courseware';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const BROWSER_HOME = 'https://zz8zszy.cn';
@@ -825,6 +825,16 @@ async function loadLibrary() {
 const LISTENING_DIR = path.join(STORAGE_DIR, 'listening');
 const LISTENING_INDEX = path.join(LISTENING_DIR, 'library.json');
 const WALLPAPER_DIR = path.join(STORAGE_DIR, 'wallpapers');
+
+async function setWindowsWallpaper(target) {
+  const escaped = String(target).replace(/'/g, "''");
+  const script = `$ErrorActionPreference='Stop'; Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class ZZBZWallpaper { [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni); }'; $ok=[ZZBZWallpaper]::SystemParametersInfo(20,0,'${escaped}',3); if(-not $ok){ throw 'SystemParametersInfo 调用失败' }`;
+  await new Promise((resolve, reject) => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { windowsHide: true }, (error, stdout, stderr) => {
+      if (error) reject(new Error((stderr || error.message || '').trim())); else resolve();
+    });
+  });
+}
 
 async function readListeningLibrary() {
   try {
@@ -2608,11 +2618,27 @@ function registerIpc() {
       return {
         ok: true,
         name: path.basename(filePath),
+        filePath,
         video,
         url: pathToFileURL(filePath).href
       };
     } catch (error) {
       return { ok: false, error: `选择壁纸失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('wallpaper:apply-file', async (_event, filePath) => {
+    try {
+      if (!filePath || !fs.existsSync(filePath)) return { ok: false, error: '壁纸文件不存在。' };
+      const ext = path.extname(filePath).toLowerCase();
+      if (!['.jpg', '.jpeg', '.png', '.bmp', '.webp', '.gif'].includes(ext)) return { ok: false, error: '只支持图片文件直接设置。' };
+      await fsp.mkdir(WALLPAPER_DIR, { recursive: true });
+      const target = path.join(WALLPAPER_DIR, `wallpaper-${Date.now()}${ext}`);
+      await fsp.copyFile(filePath, target);
+      await setWindowsWallpaper(target);
+      return { ok: true, filePath: target };
+    } catch (error) {
+      return { ok: false, error: `设置壁纸失败：${error.message}` };
     }
   });
 
@@ -2623,12 +2649,7 @@ function registerIpc() {
       await fsp.mkdir(WALLPAPER_DIR, { recursive: true });
       const target = path.join(WALLPAPER_DIR, `wallpaper-${Date.now()}.png`);
       await fsp.writeFile(target, Buffer.from(match[1], 'base64'));
-      const script = `$ErrorActionPreference='Stop'; Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class ZZBZWallpaper { [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni); }'; [ZZBZWallpaper]::SystemParametersInfo(20,0,${JSON.stringify(target)},3)`;
-      await new Promise((resolve, reject) => {
-        execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true }, (error) => {
-          if (error) reject(error); else resolve();
-        });
-      });
+      await setWindowsWallpaper(target);
       return { ok: true, filePath: target };
     } catch (error) {
       return { ok: false, error: `设置壁纸失败：${error.message}` };

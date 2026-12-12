@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   'use strict';
 
   const DATA = window.ZZBZ_DATA;
@@ -1280,7 +1280,7 @@
     $('#storageRing').style.background = `conic-gradient(#4b96d7 ${percent}%, #e8f2fb ${percent}%)`;
 
     const version = $('#appVersion');
-    if (version) version.textContent = `v${state.appInfo?.version || '3.1.0'}`;
+    if (version) version.textContent = `v${state.appInfo?.version || '3.2.0'}`;
     const hint = $('#clearDemoHint');
     if (hint) hint.textContent = `移除所有带「示例」标记的记录（${demoCount} 份）`;
     const clearDemoButton = $('#clearDemoButtonData');
@@ -5308,6 +5308,16 @@
 
   async function applyWallpaper() {
     if (!state.wallpaper) return;
+    if (!state.wallpaper.video && state.wallpaper.filePath && api.applyWallpaperFile) {
+      const direct = await api.applyWallpaperFile(state.wallpaper.filePath);
+      if (direct && direct.ok) {
+        const status = $('#wallpaperStatus');
+        if (status) status.textContent = '已设置为 Windows 桌面壁纸';
+        showToast('桌面壁纸已更新。', { type: 'success' });
+        return;
+      }
+      showToast((direct && direct.error) || '直接设置壁纸失败，尝试转换图片…', { type: 'warn' });
+    }
     const media = $('#wallpaperMedia');
     if (!media) return;
     if (media.tagName === 'VIDEO' && media.readyState < 2) {
@@ -7237,7 +7247,7 @@
 
   async function openLicense() {
     const result = await api.getLicense?.();
-    const text = result && result.ok ? result.text : 'MIT License\n\nCopyright (c) 2026 BA4IIT and contributors';
+    const text = result && result.ok ? result.text : 'MIT License\n\nCopyright (c) 2026 枣庄八中桌面集成教学系统开发组';
     state.modal = 'license';
     ui.modalLayer.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="licenseTitle">
       <header class="modal-header">
@@ -7246,7 +7256,7 @@
         <button type="button" class="icon-button" data-close-modal aria-label="关闭">${icon('close')}</button>
       </header>
       <div class="modal-body"><pre class="license-text"></pre></div>
-      <footer class="modal-footer"><span class="modal-footer-note">${icon('shield')}Copyright (c) 2026 BA4IIT and contributors</span><div class="modal-footer-actions"><button type="button" class="btn btn-primary" data-close-modal>关闭</button></div></footer>
+      <footer class="modal-footer"><span class="modal-footer-note">${icon('shield')}Copyright (c) 2026 枣庄八中桌面集成教学系统开发组</span><div class="modal-footer-actions"><button type="button" class="btn btn-primary" data-close-modal>关闭</button></div></footer>
     </div>`;
     const pre = ui.modalLayer.querySelector('.license-text');
     if (pre) pre.textContent = text;

@@ -1,4 +1,4 @@
-﻿/* 浏览器预览适配器：仅用于界面预览与验收，正式使用请通过桌面程序启动。
+/* 浏览器预览适配器：仅用于界面预览与验收，正式使用请通过桌面程序启动。
  * 访问 index.html?mock=1 时启用。 */
 (function () {
   'use strict';
@@ -105,8 +105,8 @@
     async checkUpdate() {
       return {
         ok: true,
-        currentVersion: '3.1.0',
-        latestVersion: '3.1.0',
+        currentVersion: '3.2.0',
+        latestVersion: '3.2.0',
         isLatest: true,
         updateAvailable: false,
         releaseUrl: 'https://github.com/BA4IIT/zzbz-courseware/releases',
@@ -149,6 +149,7 @@
     async deleteListening() { return { ok: false }; },
     async chooseWallpaper() { return { ok: false, error: '浏览器预览模式不支持设置桌面壁纸。' }; },
     async applyWallpaper() { return { ok: false }; },
+    async applyWallpaperFile() { return { ok: false }; },
     async connectCloudreve() { return { ok: false, error: '浏览器预览模式不支持连接云盘。' }; },
     async uploadCloudreve() { return { ok: false }; },
     async resizeClockFloat() { return { ok: false }; },
@@ -181,7 +182,7 @@
       return {
         ok: true,
         name: '枣庄八中集成桌面教学系统',
-        version: '3.1.0',
+        version: '3.2.0',
         dataDir: '浏览器预览模式',
         libraryPath: 'localStorage',
         electron: '-',
