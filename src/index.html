@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -681,7 +681,7 @@
                     </div>
                     <button type="button" class="fs-tool" data-draw-tool="move"><span data-icon="hand"></span>鼠标</button>
                     <button type="button" class="fs-tool" data-draw-tool="eraser"><span data-icon="close"></span>橡皮</button>
-                    <button type="button" class="fs-tool" data-draw-clear><span data-icon="refresh"></span>清空</button>
+                    <button type="button" class="fs-tool" data-draw-clear><span data-icon="eraser"></span>清空</button>
                     <button type="button" class="fs-tool" data-camera-rotate-step><span data-icon="rotate"></span>旋转</button>
                     <button type="button" class="fs-tool" data-camera-mirror="x"><span data-icon="flip"></span>镜像</button>
                     <button type="button" class="fs-tool" data-camera-lock><span data-icon="lock"></span>锁定</button>
@@ -899,11 +899,11 @@
             <section class="page-panel" id="page-ai" data-panel="ai" hidden>
               <div class="page-heading">
                 <div>
-                  <div class="page-eyebrow"><span></span> DEEPSEEK AI TUTOR</div>
+                  <div class="page-eyebrow"><span></span> <span id="aiEyebrow">DEEPSEEK AI TUTOR</span></div>
                   <h1>AI 解答</h1>
-                  <p>使用 DeepSeek 解答学科问题；API Key 使用 Windows 系统加密保存在本机，不会上传到其他位置。</p>
+                  <p id="aiDescription">使用所选 AI 服务商解答学科问题；API Key 使用 Windows 系统加密保存在本机，不会上传到其他位置。</p>
                 </div>
-                <div class="ai-head-badge"><span class="ai-pulse"></span><strong>DeepSeek</strong><small>AI 教学助手</small></div>
+                <div class="ai-head-badge"><span class="ai-pulse"></span><strong id="aiProviderTitle">DeepSeek</strong><small>AI 教学助手</small></div>
               </div>
               <div class="ai-layout">
                 <section class="ai-card">
@@ -1318,7 +1318,7 @@
                   <h1>英语听力</h1>
                   <p>上传自己的听力音频，按课本单元单词、试卷听力和 3500 听力分类播放。</p>
                 </div>
-                <button type="button" class="btn btn-primary" id="listeningImport"><span data-icon="upload"></span>上传听力音频</button>
+                <div class="listening-head-actions"><button type="button" class="btn btn-light" id="listeningBatchImport"><span data-icon="files"></span>批量上传</button><button type="button" class="btn btn-primary" id="listeningImport"><span data-icon="upload"></span>上传听力音频</button></div>
               </div>
               <section class="listening-card">
                 <div class="listening-category-tabs">
@@ -1448,7 +1448,7 @@
               </div>
               <div class="settings-layout">
                 <section class="settings-card">
-                  <div class="panel-head"><div><span class="panel-kicker">AI PROVIDER</span><h3>DeepSeek AI</h3></div><span class="settings-saved" id="settingsSavedBadge">仅保存在本机</span></div>
+                  <div class="panel-head"><div><span class="panel-kicker">AI PROVIDER</span><h3 id="settingsAiTitle">DeepSeek AI</h3></div><span class="settings-saved" id="settingsSavedBadge">仅保存在本机</span></div>
                   <div class="settings-body">
                     <div class="settings-grid">
                       <label class="question-field"><span>AI 服务商</span><select id="settingsAiProvider"><option value="deepseek">DeepSeek</option><option value="doubao">豆包</option><option value="qwen">通义千问</option><option value="openai">ChatGPT</option><option value="kimi">Kimi</option></select></label>
@@ -1573,7 +1573,7 @@
                 </section>
 
                 <section class="data-card info-card">
-                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.2.0</span></div>
+                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.3.0</span></div>
                   <div class="about-brand">
                     <div class="about-mark"><img src="../assets/school-badge.png" alt="枣庄八中校徽"></div>
                     <div><strong>枣庄八中集成桌面教学系统</strong><span>课件管理 · 课堂互动 · 教学工具</span></div>

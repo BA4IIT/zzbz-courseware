@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -27,17 +27,19 @@
       position: absolute;
       inset: 15px;
       overflow: hidden;
-      border: 1px solid var(--line);
+      border: 0;
       border-radius: 50%;
-      background:
-        radial-gradient(circle at 32% 20%, rgba(255,255,255,.98), rgba(237,249,255,.92) 58%, rgba(222,242,255,.9));
-      box-shadow: 0 16px 42px rgba(28, 81, 119, .22), inset 0 0 0 7px rgba(255,255,255,.46);
-      -webkit-app-region: drag;
-      backdrop-filter: blur(13px);
+      background: transparent;
+      box-shadow: none;
+      -webkit-app-region: no-drag;
+      cursor: grab;
+      touch-action: none;
+      backdrop-filter: none;
       animation: widget-in .35s ease-out both;
     }
     .widget-shell::before {
       content: "";
+      display: none;
       position: absolute;
       inset: 14px;
       border: 1px dashed rgba(77, 146, 193, .28);
@@ -201,9 +203,8 @@
         });
         visible.forEach((slot, index) => {
           const count = Math.max(1, visible.length);
-          // 3 个以上时整体旋转半个间隔，避免顶部正中的按钮压住标题。
-          const offset = count > 2 ? 180 / count : 0;
-          const angle = -90 + offset + (360 / count) * index;
+          // 所有功能按相同角度间隔均匀分布，从正上方开始。
+          const angle = -90 + (360 / count) * index;
           slot.style.setProperty('--slot-angle', `${angle}deg`);
           slot.style.setProperty('--slot-counter-angle', `${-angle}deg`);
         });
@@ -215,6 +216,38 @@
       });
       const shell = document.querySelector('.widget-shell');
       const center = document.querySelector('.widget-center');
+      let drag = null;
+      let suppressClick = false;
+      document.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        drag = { startX: event.screenX, startY: event.screenY, lastX: event.screenX, lastY: event.screenY, moved: false };
+        try { event.target.setPointerCapture?.(event.pointerId); } catch (error) { /* ignore */ }
+      }, true);
+      document.addEventListener('pointermove', (event) => {
+        if (!drag) return;
+        const total = Math.hypot(event.screenX - drag.startX, event.screenY - drag.startY);
+        if (!drag.moved && total < 5) return;
+        drag.moved = true;
+        const dx = event.screenX - drag.lastX;
+        const dy = event.screenY - drag.lastY;
+        drag.lastX = event.screenX;
+        drag.lastY = event.screenY;
+        if (dx || dy) window.widgetAPI.moveBy(dx, dy);
+        event.preventDefault();
+      }, true);
+      document.addEventListener('pointerup', () => {
+        if (drag && drag.moved) {
+          suppressClick = true;
+          setTimeout(() => { suppressClick = false; }, 260);
+        }
+        drag = null;
+      }, true);
+      document.addEventListener('click', (event) => {
+        if (!suppressClick) return;
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }, true);
       center.addEventListener('click', () => {
         const collapsed = shell.classList.toggle('is-collapsed');
         document.body.classList.toggle('is-collapsed', collapsed);

@@ -25,6 +25,12 @@
     .overlay-width { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; color: #cfe6f4; }
     .overlay-width input { width: 78px; accent-color: #72bde5; }
     .overlay-close { color: #ffd9d9; border-color: rgba(255, 169, 169, .35); }
+    .overlay-password { position: fixed; left: 50%; top: 50%; z-index: 20; width: 300px; padding: 18px; transform: translate(-50%,-50%); color: #eaf6ff; background: rgba(12,30,42,.96); border: 1px solid rgba(191,225,245,.35); border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+    .overlay-password[hidden] { display: none; }
+    .overlay-password strong { display: block; font-size: 15px; }
+    .overlay-password p { margin: 6px 0 10px; font-size: 10px; color: #b9d7e8; }
+    .overlay-password input { width: 100%; height: 32px; padding: 0 9px; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.24); border-radius: 6px; font-family: inherit; }
+    .overlay-password div { display: flex; gap: 7px; margin-top: 10px; }
     .overlay-hint { position: fixed; left: 50%; top: 15px; transform: translateX(-50%); padding: 6px 12px; font-size: 9px; color: #d8edf9; background: rgba(18, 42, 57, .72); border-radius: 999px; pointer-events: none; }
     .overlay-toolbar[hidden] { display: none; }
   </style>
@@ -32,6 +38,12 @@
 <body>
   <canvas id="annotationOverlayCanvas"></canvas>
   <div class="overlay-hint" id="overlayHint">在屏幕上层直接批注 · Esc 退出</div>
+  <div class="overlay-password" id="overlayPasswordBox" hidden>
+    <strong>开启双点连线</strong>
+    <p>需要管理员密码；关闭不需要密码。</p>
+    <input id="overlayPasswordInput" type="password" placeholder="管理员密码" autocomplete="off">
+    <div><button type="button" class="overlay-tool" id="overlayPasswordConfirm">确定</button><button type="button" class="overlay-tool" id="overlayPasswordCancel">取消</button></div>
+  </div>
   <div class="overlay-toolbar" id="overlayToolbar">
     <div class="overlay-swatches">
       <button type="button" class="overlay-color is-active" data-color="#e35d5d" style="--c:#e35d5d"></button>
@@ -42,6 +54,7 @@
     </div>
     <label class="overlay-width">笔粗 <input id="overlayWidth" type="range" min="1" max="28" value="6"></label>
     <button type="button" class="overlay-tool" id="overlayEraser">橡皮</button>
+    <button type="button" class="overlay-tool" id="overlayMultiTouch" title="开启需要管理员密码">双点连线：关</button>
     <button type="button" class="overlay-tool" id="overlayClear">清空</button>
     <button type="button" class="overlay-tool" id="overlaySave">保存 PNG</button>
     <button type="button" class="overlay-tool overlay-close" id="overlayClose">退出批注</button>
@@ -56,6 +69,8 @@
       let drawing = false;
       let last = null;
       let dpr = 1;
+      let activePointer = null;
+      let multiTouch = false;
       const resize = () => {
         const snapshot = canvas.width > 1 ? canvas.toDataURL('image/png') : '';
         dpr = window.devicePixelRatio || 1;
@@ -91,11 +106,54 @@
         context.stroke();
         last = next;
       };
-      canvas.addEventListener('pointerdown', (event) => { event.preventDefault(); begin(event); canvas.setPointerCapture?.(event.pointerId); });
-      canvas.addEventListener('pointermove', (event) => { event.preventDefault(); move(event); });
-      const end = () => { drawing = false; last = null; };
+      canvas.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        if (!multiTouch && activePointer !== null) return;
+        activePointer = event.pointerId;
+        begin(event);
+        canvas.setPointerCapture?.(event.pointerId);
+      });
+      canvas.addEventListener('pointermove', (event) => {
+        if (!multiTouch && event.pointerId !== activePointer) return;
+        event.preventDefault();
+        move(event);
+      });
+      const end = (event) => {
+        if (event && !multiTouch && event.pointerId !== activePointer) return;
+        drawing = false;
+        last = null;
+        if (event && event.pointerId === activePointer) activePointer = null;
+      };
       canvas.addEventListener('pointerup', end);
       canvas.addEventListener('pointercancel', end);
+      const multiButton = document.getElementById('overlayMultiTouch');
+      const passwordBox = document.getElementById('overlayPasswordBox');
+      const passwordInput = document.getElementById('overlayPasswordInput');
+      multiButton.addEventListener('click', () => {
+        if (multiTouch) {
+          multiTouch = false;
+          activePointer = null;
+          multiButton.textContent = '双点连线：关';
+          multiButton.classList.remove('is-active');
+          return;
+        }
+        passwordBox.hidden = false;
+        passwordInput.value = '';
+        passwordInput.focus();
+      });
+      document.getElementById('overlayPasswordCancel').addEventListener('click', () => { passwordBox.hidden = true; });
+      document.getElementById('overlayPasswordConfirm').addEventListener('click', async () => {
+        const result = await window.annotationAPI.verifyAdmin(passwordInput.value);
+        if (!result || !result.ok) {
+          document.getElementById('overlayHint').textContent = '管理员密码不正确，未开启双点连线。';
+          return;
+        }
+        multiTouch = true;
+        passwordBox.hidden = true;
+        multiButton.textContent = '双点连线：开';
+        multiButton.classList.add('is-active');
+        document.getElementById('overlayHint').textContent = '双点连线已开启；再次点击可关闭。';
+      });
       document.querySelectorAll('[data-color]').forEach((button) => button.addEventListener('click', () => {
         color = button.dataset.color;
         eraser = false;

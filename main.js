@@ -69,7 +69,7 @@ try {
 }
 
 const APP_NAME = '枣庄八中集成桌面教学系统';
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.3.0';
 const UPDATE_REPO = 'BA4IIT/zzbz-courseware';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const BROWSER_HOME = 'https://zz8zszy.cn';
@@ -1546,7 +1546,19 @@ function createWidgetWindow() {
     }
   });
   widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+  widgetWindow.setBackgroundColor('#00000000');
   widgetWindow.loadFile(path.join(__dirname, 'src', 'widget.html')).catch(() => {});
+  const keepWidgetOnScreen = () => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    const bounds = widgetWindow.getBounds();
+    const display = screen.getDisplayMatching(bounds);
+    const area = display.workArea;
+    const x = Math.max(area.x, Math.min(bounds.x, area.x + area.width - bounds.width));
+    const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - bounds.height));
+    if (x !== bounds.x || y !== bounds.y) widgetWindow.setPosition(Math.round(x), Math.round(y));
+  };
+  widgetWindow.on('move', keepWidgetOnScreen);
+  widgetWindow.on('show', keepWidgetOnScreen);
   widgetWindow.on('closed', () => { widgetWindow = null; });
   return widgetWindow;
 }
@@ -2369,6 +2381,15 @@ function registerIpc() {
     applyWidgetConfig(config);
     return { ok: true };
   });
+  ipcMain.on('widget:move-by', (_event, dx, dy) => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    const bounds = widgetWindow.getBounds();
+    const display = screen.getDisplayMatching(bounds);
+    const area = display.workArea;
+    const nextX = Math.max(area.x, Math.min(bounds.x + Math.round(Number(dx) || 0), area.x + area.width - bounds.width));
+    const nextY = Math.max(area.y, Math.min(bounds.y + Math.round(Number(dy) || 0), area.y + area.height - bounds.height));
+    widgetWindow.setPosition(nextX, nextY);
+  });
   ipcMain.on('widget:action', (_event, page) => {
     const valid = normalizeString(page, 40);
     if (valid === 'annotation') {
@@ -2383,6 +2404,15 @@ function registerIpc() {
   });
   ipcMain.on('widget:hide', () => {
     if (widgetWindow && !widgetWindow.isDestroyed()) widgetWindow.hide();
+  });
+  ipcMain.handle('admin:verify', async (_event, password) => {
+    try {
+      const library = await loadLibrary();
+      const expected = String((library && library.settings && library.settings.adminPassword) || '6767');
+      return { ok: String(password || '') === expected };
+    } catch (error) {
+      return { ok: false };
+    }
   });
   ipcMain.handle('annotation:open', async () => {
     openAnnotationOverlay();
@@ -2503,6 +2533,48 @@ function registerIpc() {
       return { ok: true, item: { ...item, url: listeningUrl(item) } };
     } catch (error) {
       return { ok: false, error: `导入听力失败：${error.message}` };
+    }
+  });
+
+  ipcMain.handle('listening:batch-import', async (_event, payload) => {
+    try {
+      const picked = await dialog.showOpenDialog(mainWindow, {
+        title: '批量选择英语听力音频',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: '音频文件', extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'webm'] }]
+      });
+      if (picked.canceled || !picked.filePaths.length) return { ok: false, canceled: true };
+      const categories = ['textbook', 'exam', 'words'];
+      const category = categories.includes(payload && payload.category) ? payload.category : 'textbook';
+      await fsp.mkdir(LISTENING_DIR, { recursive: true });
+      const items = await readListeningLibrary();
+      const added = [];
+      for (const source of picked.filePaths.slice(0, 50)) {
+        try {
+          const stat = await fsp.stat(source);
+          if (!stat.isFile() || stat.size > 300 * 1024 * 1024) continue;
+          const ext = path.extname(source).toLowerCase() || '.mp3';
+          const id = `listen-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+          const fileName = `${id}${ext}`;
+          await fsp.copyFile(source, path.join(LISTENING_DIR, fileName));
+          const item = {
+            id, name: path.basename(source, ext), category,
+            bookId: normalizeString(payload && payload.bookId, 80),
+            bookName: normalizeString(payload && payload.bookName, 120),
+            unit: normalizeString(payload && payload.unit, 160),
+            letter: normalizeString(payload && payload.letter, 20),
+            fileName, size: stat.size, createdAt: new Date().toISOString()
+          };
+          added.push({ ...item, url: listeningUrl(item) });
+          items.unshift(item);
+        } catch (error) {
+          /* 跳过单个失败文件 */
+        }
+      }
+      await writeListeningLibrary(items);
+      return { ok: true, items: added };
+    } catch (error) {
+      return { ok: false, error: `批量导入听力失败：${error.message}` };
     }
   });
 

@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('zzbz', {
   getDataLocation: () => ipcRenderer.invoke('data:location'),
   listListening: () => ipcRenderer.invoke('listening:list'),
   importListening: (payload) => ipcRenderer.invoke('listening:import', payload),
+  batchImportListening: (payload) => ipcRenderer.invoke('listening:batch-import', payload),
   deleteListening: (id) => ipcRenderer.invoke('listening:delete', id),
   chooseWallpaper: () => ipcRenderer.invoke('wallpaper:choose'),
   applyWallpaper: (dataUrl) => ipcRenderer.invoke('wallpaper:apply', dataUrl),

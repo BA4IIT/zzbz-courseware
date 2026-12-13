@@ -9703,6 +9703,7 @@ body.camera-presentation .camera-card { background: #000 !important; }
 .cloudreve-result .cloudreve-error { color: #b75b5b; }
 .cloudreve-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 @media (max-width: 900px) { .cloudreve-form { grid-template-columns: 1fr; } }
+.listening-head-actions { display: flex; gap: 7px; flex-wrap: wrap; }
 .listening-filter-row { display: grid; grid-template-columns: 1.2fr 1.4fr .7fr auto; align-items: end; gap: 8px; margin-bottom: 11px; }
 .listening-filter-row .question-field { margin: 0; }
 @media (max-width: 900px) { .listening-filter-row { grid-template-columns: 1fr 1fr; } }

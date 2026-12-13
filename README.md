@@ -1,4 +1,4 @@
-# 集成桌面教学系统
+﻿# 集成桌面教学系统
 
 面向高中教学场景的本地课件资源管理、课堂互动与教学工具集成软件。覆盖九大学科、三个年级的完整教材目录，把散落在电脑中的 PPT、Word、PDF、视频、图片等课件，按「学科 → 教材 → 章节 → 课程分类」统一归档。
 
@@ -65,7 +65,7 @@ GitHub 仓库：<https://github.com/BA4IIT/zzbz-courseware>
 
 最新安装包与使用说明见 **[Releases](https://github.com/BA4IIT/zzbz-courseware/releases/latest)**：
 
-- 安装包：`zzbz-courseware-3.2.0-setup.exe`
+- 安装包：`zzbz-courseware-3.3.0-setup.exe`
 - 使用说明：`usage.txt`
 
 安装包约 130 MB，因超过 GitHub 单文件 100 MB 限制，作为 Release 附件发布，不进入 Git 历史。安装程序支持自选安装目录，并在安装完成后创建桌面和开始菜单快捷方式。

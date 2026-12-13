@@ -105,8 +105,8 @@
     async checkUpdate() {
       return {
         ok: true,
-        currentVersion: '3.2.0',
-        latestVersion: '3.2.0',
+        currentVersion: '3.3.0',
+        latestVersion: '3.3.0',
         isLatest: true,
         updateAvailable: false,
         releaseUrl: 'https://github.com/BA4IIT/zzbz-courseware/releases',
@@ -146,6 +146,7 @@
     async openClockFloat() { return { ok: false, error: '浏览器预览模式不支持悬浮时间。' }; },
     async listListening() { return { ok: true, items: [] }; },
     async importListening() { return { ok: false, error: '浏览器预览模式不支持导入音频。' }; },
+    async batchImportListening() { return { ok: false, error: '浏览器预览模式不支持导入音频。' }; },
     async deleteListening() { return { ok: false }; },
     async chooseWallpaper() { return { ok: false, error: '浏览器预览模式不支持设置桌面壁纸。' }; },
     async applyWallpaper() { return { ok: false }; },
@@ -182,7 +183,7 @@
       return {
         ok: true,
         name: '枣庄八中集成桌面教学系统',
-        version: '3.2.0',
+        version: '3.3.0',
         dataDir: '浏览器预览模式',
         libraryPath: 'localStorage',
         electron: '-',

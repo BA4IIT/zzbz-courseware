@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   'use strict';
 
   const DATA = window.ZZBZ_DATA;
@@ -1280,7 +1280,7 @@
     $('#storageRing').style.background = `conic-gradient(#4b96d7 ${percent}%, #e8f2fb ${percent}%)`;
 
     const version = $('#appVersion');
-    if (version) version.textContent = `v${state.appInfo?.version || '3.2.0'}`;
+    if (version) version.textContent = `v${state.appInfo?.version || '3.3.0'}`;
     const hint = $('#clearDemoHint');
     if (hint) hint.textContent = `移除所有带「示例」标记的记录（${demoCount} 份）`;
     const clearDemoButton = $('#clearDemoButtonData');
@@ -1925,19 +1925,19 @@
       name: 'camera', canvasId: 'cameraCanvas', contentId: 'cameraContent', stageId: 'cameraStage',
       color: '#e35d5d', width: 4, eraser: false, tool: 'pen', drawing: false, last: null,
       zoom: 1, panX: 0, panY: 0, panning: false, panStart: null, panOrigin: null,
-      pointers: new Map(), pinching: false, pinchStartDistance: 0, pinchStartZoom: 1, initialized: false
+      pointers: new Map(), pinching: false, pinchStartDistance: 0, pinchStartZoom: 1, pinchStartMid: null, pinchStartPanX: 0, pinchStartPanY: 0, initialized: false
     },
     whiteboard: {
       name: 'whiteboard', canvasId: 'whiteboardCanvas', contentId: 'whiteboardContent', stageId: 'whiteboardStage',
       color: '#263b50', width: 5, eraser: false, tool: 'pen', drawing: false, last: null,
       zoom: 1, panX: 0, panY: 0, panning: false, panStart: null, panOrigin: null,
-      pointers: new Map(), pinching: false, pinchStartDistance: 0, pinchStartZoom: 1, initialized: false
+      pointers: new Map(), pinching: false, pinchStartDistance: 0, pinchStartZoom: 1, pinchStartMid: null, pinchStartPanX: 0, pinchStartPanY: 0, initialized: false
     },
     annotation: {
       name: 'annotation', canvasId: 'annotationCanvas', contentId: 'annotationContent', stageId: 'annotationStage',
       color: '#e35d5d', width: 5, eraser: false, tool: 'pen', drawing: false, last: null,
       zoom: 1, panX: 0, panY: 0, panning: false, panStart: null, panOrigin: null,
-      pointers: new Map(), pinching: false, pinchStartDistance: 0, pinchStartZoom: 1, initialized: false
+      pointers: new Map(), pinching: false, pinchStartDistance: 0, pinchStartZoom: 1, pinchStartMid: null, pinchStartPanX: 0, pinchStartPanY: 0, initialized: false
     }
   };
 
@@ -2083,6 +2083,9 @@
           board.panning = false;
           board.pinchStartDistance = Math.max(1, pointerDistance(pointers[0], pointers[1]));
           board.pinchStartZoom = board.zoom;
+          board.pinchStartMid = { x: (pointers[0].x + pointers[1].x) / 2, y: (pointers[0].y + pointers[1].y) / 2 };
+          board.pinchStartPanX = board.panX;
+          board.pinchStartPanY = board.panY;
           document.getElementById(board.stageId)?.classList.remove('is-panning');
         } else if (board.pointers.size === 1) {
           board.panning = true;
@@ -2123,6 +2126,11 @@
         const pointers = [...board.pointers.values()].slice(0, 2);
         const distance = Math.max(1, pointerDistance(pointers[0], pointers[1]));
         board.zoom = Math.max(0.5, Math.min(maxBoardZoom(board), board.pinchStartZoom * (distance / board.pinchStartDistance)));
+        const mid = { x: (pointers[0].x + pointers[1].x) / 2, y: (pointers[0].y + pointers[1].y) / 2 };
+        if (board.pinchStartMid) {
+          board.panX = board.pinchStartPanX + (mid.x - board.pinchStartMid.x);
+          board.panY = board.pinchStartPanY + (mid.y - board.pinchStartMid.y);
+        }
         applyBoardTransform(board);
         event.preventDefault();
         return;
@@ -2161,6 +2169,7 @@
         board.pinching = false;
         board.pinchStartDistance = 0;
         board.pinchStartZoom = board.zoom;
+        board.pinchStartMid = null;
         event.preventDefault();
         return;
       }
@@ -3612,6 +3621,8 @@
     if (wallpaperApply) wallpaperApply.addEventListener('click', applyWallpaper);
     const listeningImport = $('#listeningImport');
     if (listeningImport) listeningImport.addEventListener('click', importListening);
+    const listeningBatchImport = $('#listeningBatchImport');
+    if (listeningBatchImport) listeningBatchImport.addEventListener('click', batchImportListening);
     const listeningBook = $('#listeningBook');
     if (listeningBook) listeningBook.addEventListener('change', async () => {
       state.listeningBook = listeningBook.value;
@@ -4620,6 +4631,12 @@
     }
     const ai = aiSettings();
     const info = aiProviderInfo(ai.provider);
+    const providerTitle = document.querySelector('#aiProviderTitle');
+    if (providerTitle) providerTitle.textContent = info.name;
+    const eyebrow = document.querySelector('#aiEyebrow');
+    if (eyebrow) eyebrow.textContent = `${info.name.toUpperCase()} AI TUTOR`;
+    const description = document.querySelector('#aiDescription');
+    if (description) description.textContent = `使用 ${info.name} 解答学科问题；API Key 使用 Windows 系统加密保存在本机，不会上传到其他位置。`;
     try {
       const result = await api.ai.providerStatus?.();
       const providers = (result && result.providers) || {};
@@ -4800,6 +4817,10 @@
   function renderSettings() {
     const ai = aiSettings();
     const danmaku = danmakuSettings();
+    const providerSelect = $('#settingsAiProvider');
+    if (providerSelect) providerSelect.value = ai.provider;
+    const settingsTitle = $('#settingsAiTitle');
+    if (settingsTitle) settingsTitle.textContent = `${aiProviderInfo(ai.provider).name} AI`;
     const model = $('#settingsAiModel');
     const reasoning = $('#settingsAiReasoning');
     if (model) model.value = ai.model;
@@ -5410,6 +5431,28 @@
       <div class="listening-item-head"><span class="listening-icon">${icon('wifi')}</span><div><strong>${esc(item.name)}</strong><small>${esc(item.category === 'textbook' ? '课本单元单词' : item.category === 'exam' ? '试卷听力' : '3500 听力')}${item.bookName ? ` · ${esc(item.bookName)}` : ''}${item.unit ? ` · ${esc(item.unit)}` : ''}${item.letter ? ` · 字母 ${esc(item.letter)}` : ''} · ${(item.size / 1024 / 1024).toFixed(1)} MB</small></div><button type="button" class="listening-delete" data-listening-delete="${attr(item.id)}">${icon('trash')}</button></div>
       <audio controls preload="none" src="${attr(item.url || '')}"></audio>
     </div>`).join('');
+  }
+
+  async function batchImportListening() {
+    if (!api.batchImportListening) return;
+    const books = englishBooks();
+    const book = books.find((entry) => entry.id === state.listeningBook);
+    state.listeningLetter = String($('#listeningLetter')?.value || '').trim().toUpperCase();
+    const result = await api.batchImportListening({
+      category: state.listeningCategory,
+      bookId: state.listeningBook,
+      bookName: book ? book.name : '',
+      unit: state.listeningUnit,
+      letter: state.listeningLetter
+    });
+    if (!result || result.canceled) return;
+    if (!result.ok) {
+      showToast(result.error || '批量导入失败', { type: 'error' });
+      return;
+    }
+    state.listening = [];
+    await renderListening();
+    showToast(`已批量导入 ${result.items?.length || 0} 个听力文件。`, { type: 'success' });
   }
 
   async function importListening() {
@@ -8185,6 +8228,63 @@
     }
   }
 
+  function setupFullscreenToolbarDrag() {
+    const bar = document.querySelector('[data-fullscreen-toolbar="camera"]');
+    if (!bar || bar.dataset.dragReady) return;
+    bar.dataset.dragReady = '1';
+    let drag = null;
+    let suppressClick = false;
+    bar.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('input,label,textarea')) return;
+      const stage = bar.closest('.camera-stage');
+      if (!stage) return;
+      const barRect = bar.getBoundingClientRect();
+      const stageRect = stage.getBoundingClientRect();
+      drag = {
+        startX: event.clientX,
+        startY: event.clientY,
+        left: barRect.left - stageRect.left,
+        top: barRect.top - stageRect.top,
+        moved: false
+      };
+      try { bar.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+    });
+    bar.addEventListener('pointermove', (event) => {
+      if (!drag) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true;
+      const stage = bar.closest('.camera-stage');
+      if (!stage) return;
+      const maxLeft = Math.max(4, stage.clientWidth - bar.offsetWidth - 4);
+      const maxTop = Math.max(4, stage.clientHeight - bar.offsetHeight - 4);
+      const left = Math.max(4, Math.min(maxLeft, drag.left + dx));
+      const top = Math.max(4, Math.min(maxTop, drag.top + dy));
+      bar.style.left = `${left}px`;
+      bar.style.top = `${top}px`;
+      bar.style.bottom = 'auto';
+      bar.style.transform = 'none';
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    const finish = () => {
+      if (drag && drag.moved) {
+        suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 260);
+      }
+      drag = null;
+    };
+    bar.addEventListener('pointerup', finish);
+    bar.addEventListener('pointercancel', finish);
+    bar.addEventListener('click', (event) => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+  }
+
   function bindEvents() {
     document.addEventListener('click', handleDocumentClick);
     bindQuestionEvents();
@@ -8612,6 +8712,7 @@
     ICONS.hydrateIcons();
     ui.schoolYear.textContent = schoolYear();
     bindEvents();
+    setupFullscreenToolbarDrag();
     renderChrome();
     renderFilters();
     renderLibrary();
