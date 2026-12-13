@@ -30,23 +30,23 @@
       position: absolute;
       inset: 15px;
       overflow: hidden;
-      border: 0;
+      border: 1px solid var(--widget-line);
       border-radius: 50%;
-      background: transparent;
-      box-shadow: none;
+      background:
+        radial-gradient(circle at 32% 20%, rgba(255,255,255,.98), rgba(237,249,255,.92) 58%, rgba(222,242,255,.9));
+      box-shadow: 0 16px 42px rgba(28, 81, 119, .22), inset 0 0 0 7px rgba(255,255,255,.46);
       -webkit-app-region: no-drag;
       cursor: grab;
       touch-action: none;
-      backdrop-filter: none;
+      backdrop-filter: blur(13px);
       opacity: var(--widget-opacity);
       animation: widget-in .35s ease-out both;
     }
     .widget-shell::before {
       content: "";
-      display: none;
       position: absolute;
       inset: 14px;
-      border: 1px dashed rgba(77, 146, 193, .28);
+      border: 1px dashed var(--widget-line);
       border-radius: 50%;
       pointer-events: none;
     }
