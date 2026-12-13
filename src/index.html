@@ -917,7 +917,7 @@
                   </div>
                   <div class="ai-key-status" id="aiKeyStatus"><span></span>正在读取 API Key 状态…</div>
                   <div class="ai-options-row">
-                    <label class="question-field"><span>AI 模型</span><input id="aiModel" type="text" list="aiModelOptions" placeholder="deepseek-chat" autocomplete="off"><datalist id="aiModelOptions"></datalist></label>
+                    <label class="question-field"><span>AI 模型</span><select id="aiModel"></select></label>
                     <label class="question-field"><span>推理等级</span><select id="aiReasoning"><option value="fast">快速</option><option value="standard">标准</option><option value="deep">深度</option></select></label>
                   </div>
                   <label class="question-field"><span>想问什么？</span><textarea id="aiQuestion" rows="5" placeholder="例如：请用高中物理的方法解释为什么卫星在轨道上处于失重状态。"></textarea></label>
@@ -1318,7 +1318,7 @@
                   <h1>英语听力</h1>
                   <p>上传自己的听力音频，按课本单元单词、试卷听力和 3500 听力分类播放。</p>
                 </div>
-                <div class="listening-head-actions"><button type="button" class="btn btn-light" id="listeningBatchImport"><span data-icon="files"></span>批量上传</button><button type="button" class="btn btn-primary" id="listeningImport"><span data-icon="upload"></span>上传听力音频</button></div>
+                <div class="listening-head-actions"><button type="button" class="btn btn-light" id="listeningOfficial"><span data-icon="external"></span>外研社官网</button><button type="button" class="btn btn-light" id="listeningBatchImport"><span data-icon="files"></span>批量上传</button><button type="button" class="btn btn-primary" id="listeningImport"><span data-icon="upload"></span>上传听力音频</button></div>
               </div>
               <section class="listening-card">
                 <div class="listening-category-tabs">
@@ -1456,7 +1456,7 @@
                     </div>
                     <div class="settings-inline"><button type="button" class="btn btn-light" id="settingsSaveKey">保存 Key</button><button type="button" class="text-button small" id="settingsClearKey">清除 Key</button><span id="settingsKeyStatus">正在读取…</span></div>
                     <div class="settings-grid">
-                      <label class="question-field"><span>默认模型</span><input id="settingsAiModel" type="text" placeholder="deepseek-chat" autocomplete="off"></label>
+                      <label class="question-field"><span>默认模型</span><select id="settingsAiModel"></select></label>
                       <label class="question-field"><span>默认推理等级</span><select id="settingsAiReasoning"><option value="fast">快速</option><option value="standard">标准</option><option value="deep">深度</option></select></label>
                     </div>
                     <p class="settings-note">AI 解答、翻译、图片转文字、时事政治和弹幕分析均使用这里的 API Key 与默认模型；具体页面可以临时切换模型。</p>
@@ -1489,6 +1489,8 @@
                       <label class="question-field"><span>快捷键 8</span><select data-widget-slot="7"></select></label>
                     </div>
                     <label class="camera-clarity-field widget-size-field"><span>悬浮球大小 <b id="settingsWidgetSizeValue">220</b> px</span><input id="settingsWidgetSize" type="range" min="180" max="360" step="10" value="220"></label>
+                    <label class="camera-clarity-field widget-size-field"><span>悬浮透明度 <b id="settingsWidgetOpacityValue">92</b>%</span><input id="settingsWidgetOpacity" type="range" min="35" max="100" step="1" value="92"></label>
+                    <label class="camera-clarity-field widget-color-field"><span>悬浮球颜色</span><input id="settingsWidgetColor" type="color" value="#347fb5"></label>
                     <p class="settings-note">悬浮快捷键中间为八中校徽，点击外侧功能键可打开对应功能；可设置 1—8 个功能，快捷球大小会同时缩放背景、按钮和文字。点击中心校徽可只保留校徽，再次点击恢复。</p>
                   </div>
                   <label class="camera-clarity-field admin-password-setting"><span>管理员密码（投票结果 / 随机点名后台）</span><input id="settingsAdminPassword" type="password" maxlength="40" autocomplete="new-password" placeholder="默认 6767"></label>
@@ -1573,7 +1575,7 @@
                 </section>
 
                 <section class="data-card info-card">
-                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.3.0</span></div>
+                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.4.0</span></div>
                   <div class="about-brand">
                     <div class="about-mark"><img src="../assets/school-badge.png" alt="枣庄八中校徽"></div>
                     <div><strong>枣庄八中集成桌面教学系统</strong><span>课件管理 · 课堂互动 · 教学工具</span></div>

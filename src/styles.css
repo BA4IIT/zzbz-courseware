@@ -9716,3 +9716,5 @@ body.camera-presentation .camera-card { background: #000 !important; }
 .cloudreve-files { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .cloudreve-files span { padding: 4px 7px; font-size: 7px; color: #6f8da3; background: #f4fbff; border: 1px solid #e4f1fa; border-radius: 5px; }
 @media (max-width: 900px) { .cloudreve-form { grid-template-columns: 1fr 1fr; } }
+.widget-color-field { max-width: 280px; }
+.widget-color-field input[type="color"] { width: 64px; height: 32px; padding: 3px; border: 1px solid #d7e8f4; border-radius: 7px; background: #fff; cursor: pointer; }

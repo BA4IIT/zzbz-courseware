@@ -1280,7 +1280,7 @@
     $('#storageRing').style.background = `conic-gradient(#4b96d7 ${percent}%, #e8f2fb ${percent}%)`;
 
     const version = $('#appVersion');
-    if (version) version.textContent = `v${state.appInfo?.version || '3.3.0'}`;
+    if (version) version.textContent = `v${state.appInfo?.version || '3.4.0'}`;
     const hint = $('#clearDemoHint');
     if (hint) hint.textContent = `移除所有带「示例」标记的记录（${demoCount} 份）`;
     const clearDemoButton = $('#clearDemoButtonData');
@@ -1715,6 +1715,15 @@
     return AI_PROVIDERS.find((item) => item.id === id) || AI_PROVIDERS[0];
   }
 
+  function fillModelSelect(select, providerId, selected) {
+    if (!select) return;
+    const info = aiProviderInfo(providerId);
+    const models = info.models.slice();
+    if (selected && !models.includes(selected)) models.unshift(selected);
+    select.innerHTML = models.map((item) => `<option value="${attr(item)}">${esc(item)}</option>`).join('');
+    select.value = selected && models.includes(selected) ? selected : info.model;
+  }
+
   function normalizeAiSettings(raw) {
     const source = raw && typeof raw === 'object' ? raw : {};
     const provider = AI_PROVIDERS.some((item) => item.id === source.provider) ? source.provider : 'deepseek';
@@ -1789,7 +1798,9 @@
     return {
       enabled: source.enabled !== false,
       items,
-      size: Math.max(180, Math.min(360, Math.round(Number(source.size) || 220)))
+      size: Math.max(180, Math.min(360, Math.round(Number(source.size) || 220))),
+      opacity: Math.max(0.35, Math.min(1, Number(source.opacity) || 0.92)),
+      color: /^#[0-9a-f]{6}$/i.test(String(source.color || '')) ? String(source.color) : '#347fb5'
     };
   }
 
@@ -1823,7 +1834,7 @@
     const items = widget.items
       .filter((item) => featuresAllows(item.page))
       .map((item) => ({ page: item.page, label: item.label || pageLabel(item.page) }));
-    await api.widget.configure({ enabled: widget.enabled && items.length > 0, items, size: widget.size }).catch(() => {});
+    await api.widget.configure({ enabled: widget.enabled && items.length > 0, items, size: widget.size, opacity: widget.opacity, color: widget.color }).catch(() => {});
   }
 
   function featuresAllows(page) {
@@ -3528,7 +3539,7 @@
     if (aiProvider) aiProvider.addEventListener('change', async () => {
       const info = aiProviderInfo(aiProvider.value);
       const modelInput = $('#aiModel');
-      if (modelInput) modelInput.value = info.model;
+      fillModelSelect(modelInput, aiProvider.value, info.model);
       state.settings.ai = normalizeAiSettings({ provider: aiProvider.value, model: info.model, reasoning: $('#aiReasoning')?.value });
       await persistLibrary();
       renderAi();
@@ -3544,7 +3555,7 @@
     if (settingsAiProvider) settingsAiProvider.addEventListener('change', async () => {
       const info = aiProviderInfo(settingsAiProvider.value);
       const modelInput = $('#settingsAiModel');
-      if (modelInput) modelInput.value = info.model;
+      fillModelSelect(modelInput, settingsAiProvider.value, info.model);
       state.settings.ai = normalizeAiSettings({ provider: settingsAiProvider.value, model: info.model, reasoning: $('#settingsAiReasoning')?.value });
       await persistLibrary();
       renderSettings();
@@ -3623,6 +3634,8 @@
     if (listeningImport) listeningImport.addEventListener('click', importListening);
     const listeningBatchImport = $('#listeningBatchImport');
     if (listeningBatchImport) listeningBatchImport.addEventListener('click', batchImportListening);
+    const listeningOfficial = $('#listeningOfficial');
+    if (listeningOfficial) listeningOfficial.addEventListener('click', () => api.openExternal('https://www.fltrp.com/'));
     const listeningBook = $('#listeningBook');
     if (listeningBook) listeningBook.addEventListener('change', async () => {
       state.listeningBook = listeningBook.value;
@@ -3652,6 +3665,20 @@
     if (widgetSizeInput) widgetSizeInput.addEventListener('input', () => {
       const label = $('#settingsWidgetSizeValue');
       if (label) label.textContent = widgetSizeInput.value;
+    });
+    const widgetOpacityInput = $('#settingsWidgetOpacity');
+    if (widgetOpacityInput) widgetOpacityInput.addEventListener('input', async () => {
+      const label = $('#settingsWidgetOpacityValue');
+      if (label) label.textContent = widgetOpacityInput.value;
+      const widget = widgetSettings();
+      widget.opacity = Math.max(0.35, Math.min(1, Number(widgetOpacityInput.value) / 100));
+      await applyWidgetSettings();
+    });
+    const widgetColorInput = $('#settingsWidgetColor');
+    if (widgetColorInput) widgetColorInput.addEventListener('change', async () => {
+      const widget = widgetSettings();
+      widget.color = widgetColorInput.value;
+      await applyWidgetSettings();
     });
     const changeDataDir = $('#settingsChangeDataDir');
     if (changeDataDir) changeDataDir.addEventListener('click', async () => {
@@ -4649,10 +4676,8 @@
     if (provider) provider.value = ai.provider;
     const model = $('#aiModel');
     const reasoning = $('#aiReasoning');
-    if (model) model.value = ai.model;
+    fillModelSelect(model, ai.provider, ai.model);
     if (reasoning) reasoning.value = ai.reasoning;
-    const options = $('#aiModelOptions');
-    if (options) options.innerHTML = info.models.map((item) => `<option value="${attr(item)}"></option>`).join('');
     const fileName = $('#aiFileName');
     const removeFile = $('#aiRemoveFile');
     if (fileName) fileName.textContent = state.aiFile ? `${state.aiFile.name} · 已附加` : '未选择附件（支持 PDF / Word / Excel / TXT）';
@@ -4823,7 +4848,7 @@
     if (settingsTitle) settingsTitle.textContent = `${aiProviderInfo(ai.provider).name} AI`;
     const model = $('#settingsAiModel');
     const reasoning = $('#settingsAiReasoning');
-    if (model) model.value = ai.model;
+    fillModelSelect(model, ai.provider, ai.model);
     if (reasoning) reasoning.value = ai.reasoning;
     const enabled = $('#settingsDanmakuEnabled');
     if (enabled) enabled.checked = danmaku.enabled;
@@ -4867,6 +4892,12 @@
     if (widgetSize) widgetSize.value = String(widget.size);
     const widgetSizeValue = $('#settingsWidgetSizeValue');
     if (widgetSizeValue) widgetSizeValue.textContent = String(widget.size);
+    const widgetOpacity = $('#settingsWidgetOpacity');
+    if (widgetOpacity) widgetOpacity.value = String(Math.round(widget.opacity * 100));
+    const widgetOpacityValue = $('#settingsWidgetOpacityValue');
+    if (widgetOpacityValue) widgetOpacityValue.textContent = String(Math.round(widget.opacity * 100));
+    const widgetColor = $('#settingsWidgetColor');
+    if (widgetColor) widgetColor.value = widget.color;
     $$('[data-widget-slot]').forEach((select, index) => {
       select.innerHTML = `<option value="">不显示</option>` + FEATURE_PAGES.map((item) => `<option value="${item.key}"${widget.items[index]?.page === item.key ? ' selected' : ''}>${esc(item.label)}</option>`).join('');
       select.value = widget.items[index]?.page || '';
@@ -4904,7 +4935,9 @@
     state.settings.widget = normalizeWidgetSettings({
       enabled: $('#settingsWidgetEnabled')?.checked !== false,
       items: widgetItems,
-      size: Number($('#settingsWidgetSize')?.value) || 260
+      size: Number($('#settingsWidgetSize')?.value) || 260,
+      opacity: Number($('#settingsWidgetOpacity')?.value) / 100 || 0.92,
+      color: $('#settingsWidgetColor')?.value || '#347fb5'
     });
     await persistLibrary();
     applyFeatureVisibility();

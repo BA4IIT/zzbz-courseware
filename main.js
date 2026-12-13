@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const { app, BrowserWindow, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, Menu, screen, session, safeStorage, desktopCapturer } = require('electron');
 const archiver = require('archiver');
@@ -69,7 +69,7 @@ try {
 }
 
 const APP_NAME = '枣庄八中集成桌面教学系统';
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.4.0';
 const UPDATE_REPO = 'BA4IIT/zzbz-courseware';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const BROWSER_HOME = 'https://zz8zszy.cn';
@@ -718,7 +718,9 @@ function normalizeWidgetSettings(raw) {
   return {
     enabled: source.enabled !== false,
     items,
-    size: Math.max(180, Math.min(360, Math.round(Number(source.size) || 220)))
+    size: Math.max(180, Math.min(360, Math.round(Number(source.size) || 220))),
+    opacity: Math.max(0.35, Math.min(1, Number(source.opacity) || 0.92)),
+    color: /^#[0-9a-f]{6}$/i.test(String(source.color || '')) ? String(source.color) : '#347fb5'
   };
 }
 
@@ -1447,7 +1449,9 @@ function normalizeWidgetConfig(raw) {
   return {
     enabled: Boolean(source.enabled),
     items,
-    size: Math.max(180, Math.min(360, Math.round(Number(source.size) || 220)))
+    size: Math.max(180, Math.min(360, Math.round(Number(source.size) || 220))),
+    opacity: Math.max(0.35, Math.min(1, Number(source.opacity) || 0.92)),
+    color: /^#[0-9a-f]{6}$/i.test(String(source.color || '')) ? String(source.color) : '#347fb5'
   };
 }
 
