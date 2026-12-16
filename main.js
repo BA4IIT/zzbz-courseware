@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const { app, BrowserWindow, Tray, nativeImage, ipcMain, dialog, shell, protocol, net, Menu, screen, session, safeStorage, desktopCapturer } = require('electron');
 const archiver = require('archiver');
@@ -69,7 +69,7 @@ try {
 }
 
 const APP_NAME = '枣庄八中集成桌面教学系统';
-const APP_VERSION = '3.4.1';
+const APP_VERSION = '3.5.0';
 const UPDATE_REPO = 'BA4IIT/zzbz-courseware';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const BROWSER_HOME = 'https://zz8zszy.cn';
@@ -2384,15 +2384,6 @@ function registerIpc() {
   ipcMain.handle('widget:configure', async (_event, config) => {
     applyWidgetConfig(config);
     return { ok: true };
-  });
-  ipcMain.on('widget:move-by', (_event, dx, dy) => {
-    if (!widgetWindow || widgetWindow.isDestroyed()) return;
-    const bounds = widgetWindow.getBounds();
-    const display = screen.getDisplayMatching(bounds);
-    const area = display.workArea;
-    const nextX = Math.max(area.x, Math.min(bounds.x + Math.round(Number(dx) || 0), area.x + area.width - bounds.width));
-    const nextY = Math.max(area.y, Math.min(bounds.y + Math.round(Number(dy) || 0), area.y + area.height - bounds.height));
-    widgetWindow.setPosition(nextX, nextY);
   });
   ipcMain.on('widget:action', (_event, page) => {
     const valid = normalizeString(page, 40);

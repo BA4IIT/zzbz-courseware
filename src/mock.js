@@ -105,8 +105,8 @@
     async checkUpdate() {
       return {
         ok: true,
-        currentVersion: '3.4.1',
-        latestVersion: '3.4.1',
+        currentVersion: '3.5.0',
+        latestVersion: '3.5.0',
         isLatest: true,
         updateAvailable: false,
         releaseUrl: 'https://github.com/BA4IIT/zzbz-courseware/releases',
@@ -183,7 +183,7 @@
       return {
         ok: true,
         name: '枣庄八中集成桌面教学系统',
-        version: '3.4.1',
+        version: '3.5.0',
         dataDir: '浏览器预览模式',
         libraryPath: 'localStorage',
         electron: '-',

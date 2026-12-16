@@ -1280,7 +1280,7 @@
     $('#storageRing').style.background = `conic-gradient(#4b96d7 ${percent}%, #e8f2fb ${percent}%)`;
 
     const version = $('#appVersion');
-    if (version) version.textContent = `v${state.appInfo?.version || '3.4.1'}`;
+    if (version) version.textContent = `v${state.appInfo?.version || '3.5.0'}`;
     const hint = $('#clearDemoHint');
     if (hint) hint.textContent = `移除所有带「示例」标记的记录（${demoCount} 份）`;
     const clearDemoButton = $('#clearDemoButtonData');
@@ -2125,7 +2125,7 @@
       }
       event.preventDefault();
     });
-    canvas.addEventListener('pointermove', (event) => {
+    const handlePointerMove = (event) => {
       if (event.pointerType === 'touch' && event.isPrimary === false && board.tool !== 'move') {
         event.preventDefault();
         return;
@@ -2154,11 +2154,18 @@
         return;
       }
       if (!board.drawing) return;
-      const point = pointerPoint(canvas, event);
       if (!board.pendingPoints) board.pendingPoints = [];
-      board.pendingPoints.push(point);
-      // 合并同一帧内的多个指针事件，一次 stroke 画完整条折线，显著降低 GPU/CPU 占用。
-      if (!board.drawRaf) {
+      const samples = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+      const inputEvents = samples && samples.length ? samples : [event];
+      inputEvents.forEach((sample) => board.pendingPoints.push(pointerPoint(canvas, sample)));
+      if (event.type === 'pointerrawupdate') {
+        const points = board.pendingPoints.splice(0);
+        if (points.length && board.drawing) {
+          drawStrokeBatch(board, board.last, points);
+          board.last = points[points.length - 1];
+        }
+      } else if (!board.drawRaf) {
+        // 不支持 raw update 的浏览器合并到每帧一次绘制。
         board.drawRaf = requestAnimationFrame(() => {
           board.drawRaf = 0;
           const points = board.pendingPoints.splice(0);
@@ -2169,7 +2176,9 @@
         });
       }
       event.preventDefault();
-    });
+    };
+    const supportsRawUpdate = 'onpointerrawupdate' in window;
+    canvas.addEventListener(supportsRawUpdate ? 'pointerrawupdate' : 'pointermove', handlePointerMove);
     const end = (event) => {
       if (event.pointerType === 'touch' && event.isPrimary === false && board.tool !== 'move') {
         event.preventDefault();
@@ -2273,7 +2282,13 @@
     const scale = drawingScale(board);
     ctx.beginPath();
     ctx.moveTo(from.x / scale, from.y / scale);
-    points.forEach((point) => ctx.lineTo(point.x / scale, point.y / scale));
+    for (let index = 0; index < points.length; index += 1) {
+      const point = points[index];
+      const next = points[index + 1] || point;
+      const midX = (point.x + next.x) / 2 / scale;
+      const midY = (point.y + next.y) / 2 / scale;
+      ctx.quadraticCurveTo(point.x / scale, point.y / scale, midX, midY);
+    }
     ctx.stroke();
     ctx.restore();
   }
@@ -3422,20 +3437,20 @@
     };
     const cameraPenWidth = $('#cameraPenWidth');
     if (cameraPenWidth) {
-      cameraPenWidth.addEventListener('input', () => {
+      cameraPenWidth.addEventListener('change', () => {
         drawingState.camera.width = Number(cameraPenWidth.value) || 4;
         syncBrushWidth(drawingState.camera);
       });
     }
     const whiteboardPenWidth = $('#whiteboardPenWidth');
     if (whiteboardPenWidth) {
-      whiteboardPenWidth.addEventListener('input', () => {
+      whiteboardPenWidth.addEventListener('change', () => {
         drawingState.whiteboard.width = Number(whiteboardPenWidth.value) || 5;
         syncBrushWidth(drawingState.whiteboard);
       });
     }
     $$('[data-brush-width]').forEach((input) => {
-      input.addEventListener('input', () => {
+      input.addEventListener('change', () => {
         const board = drawingState[input.dataset.brushWidth];
         if (!board) return;
         board.width = Math.max(1, Math.min(24, Number(input.value) || board.width));
@@ -3463,7 +3478,7 @@
       else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     });
     const annotationPenWidth = $('#annotationPenWidth');
-    if (annotationPenWidth) annotationPenWidth.addEventListener('input', () => {
+    if (annotationPenWidth) annotationPenWidth.addEventListener('change', () => {
       drawingState.annotation.width = Number(annotationPenWidth.value) || 5;
     });
 

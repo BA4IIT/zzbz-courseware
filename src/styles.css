@@ -9718,3 +9718,5 @@ body.camera-presentation .camera-card { background: #000 !important; }
 @media (max-width: 900px) { .cloudreve-form { grid-template-columns: 1fr 1fr; } }
 .widget-color-field { max-width: 280px; }
 .widget-color-field input[type="color"] { width: 64px; height: 32px; padding: 3px; border: 1px solid #d7e8f4; border-radius: 7px; background: #fff; cursor: pointer; }
+.drawing-width select { height: 28px; padding: 0 6px; font-family: var(--font); font-size: 8px; color: #4d7794; background: #fff; border: 1px solid #d8e9f5; border-radius: 6px; }
+.fs-width select { width: 58px; height: 28px; padding: 0 2px; font-family: var(--font); font-size: 9px; color: #e7f2fb; background: rgba(255,255,255,.08); border: 1px solid rgba(210,233,249,.25); border-radius: 6px; }

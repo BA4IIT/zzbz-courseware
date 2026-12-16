@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -586,7 +586,7 @@
                     <button type="button" class="drawing-tool" data-draw-tool="move"><span data-icon="hand"></span>鼠标</button>
                     <button type="button" class="drawing-tool" data-draw-tool="eraser"><span data-icon="close"></span>橡皮</button>
                     <button type="button" class="drawing-tool" data-draw-clear><span data-icon="refresh"></span>清空</button>
-                    <label class="drawing-width">笔迹粗细 <input type="range" id="annotationPenWidth" min="1" max="18" value="5"></label>
+                    <label class="drawing-width">笔迹粗细 <select id="annotationPenWidth"><option value="2">2</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="12">12</option><option value="16">16</option><option value="18">18</option></select></label>
                     <button type="button" class="btn btn-light" id="annotationFullscreen"><span data-icon="monitor"></span>全屏</button>
                   </div>
                 </section>
@@ -686,7 +686,7 @@
                     <button type="button" class="fs-tool" data-camera-mirror="x"><span data-icon="flip"></span>镜像</button>
                     <button type="button" class="fs-tool" data-camera-lock><span data-icon="lock"></span>锁定</button>
                     <button type="button" class="fs-tool" data-camera-photo><span data-icon="download"></span>拍照</button>
-                    <label class="fs-width">笔粗<input type="range" data-brush-width="camera" min="1" max="18" value="4"></label>
+                    <label class="fs-width">笔粗<select data-brush-width="camera"><option value="2">2</option><option value="4">4</option><option value="6">6</option><option value="8">8</option><option value="12">12</option><option value="16">16</option><option value="18">18</option></select></label>
                     <span class="fs-divider"></span>
                     <button type="button" class="fs-tool" data-zoom-action="out" data-board="camera">−</button>
                     <span class="fs-zoom" data-zoom-label="camera">100%</span>
@@ -749,7 +749,7 @@
                       <button type="button" class="drawing-tool" data-draw-tool="eraser"><span data-icon="close"></span>橡皮</button>
                       <button type="button" class="drawing-tool" data-draw-clear><span data-icon="refresh"></span>清空批画</button>
                     </div>
-                    <label class="drawing-width">笔迹粗细 <input type="range" id="cameraPenWidth" min="1" max="16" value="4"></label>
+                    <label class="drawing-width">笔迹粗细 <select id="cameraPenWidth"><option value="2">2</option><option value="4">4</option><option value="6">6</option><option value="8">8</option><option value="12">12</option><option value="16">16</option></select></label>
                     <p class="camera-hint">提示：展台模糊时优先选择「超清 4K」或「高清 1080P」并重连；选择「鼠标」后可拖动画面，滚轮可缩放，展台最高 500%。</p>
                   </div>
                 </aside>
@@ -788,7 +788,7 @@
                     <span class="fs-zoom" id="whiteboardFullscreenPageLabel">1/1</span>
                     <button type="button" class="fs-tool" data-whiteboard-page="next">›</button>
                     <button type="button" class="fs-tool" data-whiteboard-page="add">＋页</button>
-                    <label class="fs-width">笔粗<input type="range" data-brush-width="whiteboard" min="1" max="18" value="5"></label>
+                    <label class="fs-width">笔粗<select data-brush-width="whiteboard"><option value="2">2</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="12">12</option><option value="16">16</option><option value="18">18</option></select></label>
                     <span class="fs-divider"></span>
                     <button type="button" class="fs-tool" data-zoom-action="out" data-board="whiteboard">−</button>
                     <span class="fs-zoom" data-zoom-label="whiteboard">100%</span>
@@ -828,7 +828,7 @@
                       <button type="button" class="drawing-tool" data-whiteboard-page="add">＋ 新建</button>
                       <button type="button" class="drawing-tool" data-whiteboard-page="delete">删除本页</button>
                     </div>
-                    <label class="drawing-width">笔迹粗细 <input type="range" id="whiteboardPenWidth" min="1" max="18" value="5"></label>
+                    <label class="drawing-width">笔迹粗细 <select id="whiteboardPenWidth"><option value="2">2</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="12">12</option><option value="16">16</option><option value="18">18</option></select></label>
                     <button type="button" class="btn btn-light whiteboard-save" id="whiteboardSave"><span data-icon="download"></span>保存为图片</button>
                     <p class="camera-hint">白板内容只在本机显示，不会自动上传。</p>
                   </div>
@@ -1575,7 +1575,7 @@
                 </section>
 
                 <section class="data-card info-card">
-                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.4.1</span></div>
+                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.5.0</span></div>
                   <div class="about-brand">
                     <div class="about-mark"><img src="../assets/school-badge.png" alt="枣庄八中校徽"></div>
                     <div><strong>枣庄八中集成桌面教学系统</strong><span>课件管理 · 课堂互动 · 教学工具</span></div>
