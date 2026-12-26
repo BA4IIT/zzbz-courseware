@@ -28,7 +28,11 @@
     }
     .widget-shell {
       position: absolute;
-      inset: 15px;
+      left: 50%;
+      top: 50%;
+      width: calc(var(--widget-size) - 30px);
+      height: calc(var(--widget-size) - 30px);
+      translate: -50% -50%;
       overflow: hidden;
       border: 1px solid var(--widget-line);
       border-radius: 50%;

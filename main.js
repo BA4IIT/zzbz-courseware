@@ -69,7 +69,7 @@ try {
 }
 
 const APP_NAME = '枣庄八中集成桌面教学系统';
-const APP_VERSION = '3.5.0';
+const APP_VERSION = '3.6.0';
 const UPDATE_REPO = 'BA4IIT/zzbz-courseware';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const BROWSER_HOME = 'https://zz8zszy.cn';
@@ -668,6 +668,23 @@ function parseStudentSheet(filePath) {
   return students;
 }
 
+function normalizeWordGameAccounts(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  return raw.slice(0, 300).map((entry) => {
+    if (!entry || typeof entry !== 'object') return null;
+    const name = normalizeString(entry.name, 24);
+    const id = normalizeString(entry.id, 80) || `wg-${name}`;
+    if (!name || seen.has(id)) return null;
+    seen.add(id);
+    return {
+      id,
+      name,
+      createdAt: normalizeString(entry.createdAt, 40) || new Date().toISOString()
+    };
+  }).filter(Boolean);
+}
+
 function normalizeWordGameScores(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 500).map((entry) => {
@@ -677,6 +694,7 @@ function normalizeWordGameScores(raw) {
     const correct = Math.max(0, Math.min(total, Math.floor(Number(entry.correct) || 0)));
     if (!nickname || !total) return null;
     return {
+      accountId: normalizeString(entry.accountId, 80),
       nickname,
       total,
       correct,
@@ -740,9 +758,10 @@ function normalizeLibrary(payload) {
       lastSubject: normalizeString(rawSettings.lastSubject, 40),
       theme: 'light-blue',
       ai: {
-        model: ['deepseek-chat', 'deepseek-reasoner'].includes(rawSettings.ai && rawSettings.ai.model)
-          ? rawSettings.ai.model
-          : 'deepseek-chat',
+        provider: ['deepseek', 'doubao', 'qwen', 'openai', 'kimi'].includes(rawSettings.ai && rawSettings.ai.provider)
+          ? rawSettings.ai.provider
+          : 'deepseek',
+        model: normalizeString(rawSettings.ai && rawSettings.ai.model, 200) || 'deepseek-chat',
         reasoning: ['fast', 'standard', 'deep'].includes(rawSettings.ai && rawSettings.ai.reasoning)
           ? rawSettings.ai.reasoning
           : 'standard'
@@ -762,6 +781,7 @@ function normalizeLibrary(payload) {
     timetable: normalizeTimetable(payload && payload.timetable),
     subjectVotes: normalizeSubjectVotes(payload && payload.subjectVotes),
     students: normalizeStudents(payload && payload.students),
+    wordGameAccounts: normalizeWordGameAccounts(payload && payload.wordGameAccounts),
     wordGameScores: normalizeWordGameScores(payload && payload.wordGameScores)
   };
 }
@@ -777,6 +797,7 @@ async function loadLibrary() {
       timetable: normalizeTimetable(parsed.timetable),
       subjectVotes: normalizeSubjectVotes(parsed.subjectVotes),
       students: normalizeStudents(parsed.students),
+      wordGameAccounts: normalizeWordGameAccounts(parsed.wordGameAccounts),
       wordGameScores: normalizeWordGameScores(parsed.wordGameScores),
       settings: parsed.settings || {},
       updatedAt: parsed.updatedAt || '',
@@ -792,6 +813,7 @@ async function loadLibrary() {
         timetable: defaultTimetable(),
         subjectVotes: {},
         students: [],
+        wordGameAccounts: [],
         wordGameScores: [],
         settings: {},
         updatedAt: '',
@@ -813,6 +835,7 @@ async function loadLibrary() {
       timetable: defaultTimetable(),
       subjectVotes: {},
       students: [],
+      wordGameAccounts: [],
       wordGameScores: [],
       settings: {},
       updatedAt: '',
@@ -1551,6 +1574,24 @@ function createWidgetWindow() {
   });
   widgetWindow.setAlwaysOnTop(true, 'screen-saver');
   widgetWindow.setBackgroundColor('#00000000');
+  widgetWindow.setMaximumSize(360, 360);
+  let widgetSizeGuard = false;
+  const enforceWidgetSize = () => {
+    if (!widgetWindow || widgetWindow.isDestroyed() || widgetSizeGuard) return;
+    widgetSizeGuard = true;
+    try {
+      if (widgetWindow.isMaximized()) widgetWindow.unmaximize();
+      if (widgetWindow.isFullScreen()) widgetWindow.setFullScreen(false);
+      const target = Math.max(180, Math.min(360, Math.round(Number(widgetConfig.size) || 220)));
+      const [currentWidth, currentHeight] = widgetWindow.getSize();
+      if (currentWidth !== target || currentHeight !== target) widgetWindow.setSize(target, target);
+    } finally {
+      widgetSizeGuard = false;
+    }
+  };
+  widgetWindow.on('maximize', enforceWidgetSize);
+  widgetWindow.on('enter-full-screen', enforceWidgetSize);
+  widgetWindow.on('resize', enforceWidgetSize);
   widgetWindow.loadFile(path.join(__dirname, 'src', 'widget.html')).catch(() => {});
   const keepWidgetOnScreen = () => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;

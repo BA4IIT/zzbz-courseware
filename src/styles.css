@@ -9720,3 +9720,17 @@ body.camera-presentation .camera-card { background: #000 !important; }
 .widget-color-field input[type="color"] { width: 64px; height: 32px; padding: 3px; border: 1px solid #d7e8f4; border-radius: 7px; background: #fff; cursor: pointer; }
 .drawing-width select { height: 28px; padding: 0 6px; font-family: var(--font); font-size: 8px; color: #4d7794; background: #fff; border: 1px solid #d8e9f5; border-radius: 6px; }
 .fs-width select { width: 58px; height: 28px; padding: 0 2px; font-family: var(--font); font-size: 9px; color: #e7f2fb; background: rgba(255,255,255,.08); border: 1px solid rgba(210,233,249,.25); border-radius: 6px; }
+/* 单词天天练账号 */
+.wordgame-account-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.wordgame-account-panel { padding: 10px; background: #f8fcff; border: 1px solid #e3f0f9; border-radius: 9px; }
+.wordgame-account-label { display: block; margin-bottom: 6px; font-size: 8px; font-weight: 700; color: #4e7896; }
+.wordgame-account-panel select, .wordgame-account-panel input { width: 100%; height: 32px; padding: 0 8px; font-family: var(--font); font-size: 9px; color: #34536a; background: #fff; border: 1px solid #d6e8f5; border-radius: 7px; }
+.wordgame-account-panel small { display: block; margin-top: 5px; font-size: 7px; color: #8da5b7; }
+.wordgame-add-line { display: flex; gap: 5px; }
+.wordgame-add-line .btn { flex: 0 0 auto; padding: 0 10px; }
+.wordgame-account-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.wordgame-account-tools > span { font-size: 7.5px; color: #91a8b9; }
+.wordgame-admin-row { display: grid; grid-template-columns: 1fr 90px 68px 68px; align-items: center; gap: 7px; margin-bottom: 7px; }
+.wordgame-admin-row input { height: 32px; padding: 0 8px; font-family: var(--font); font-size: 9px; border: 1px solid #dbeaf5; border-radius: 6px; }
+.wordgame-admin-row span { font-size: 8px; color: #7d98ac; }
+@media (max-width: 800px) { .wordgame-account-split { grid-template-columns: 1fr; } }

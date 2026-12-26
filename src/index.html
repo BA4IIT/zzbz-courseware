@@ -979,10 +979,22 @@
                   <div id="wordGameStart" class="wordgame-start">
                     <span class="panel-kicker">START A ROUND</span>
                     <h3>开始今天的单词挑战</h3>
-                    <label class="question-field"><span>你的昵称</span><input id="wordGameNickname" maxlength="24" placeholder="输入昵称，用于记录通关排名" autocomplete="off"></label>
+                    <div class="wordgame-account-split">
+                      <div class="wordgame-account-panel">
+                        <span class="wordgame-account-label">选择已有账号</span>
+                        <select id="wordGameAccountSelect"><option value="">请选择账号</option></select>
+                        <small>选择后开始答题，成绩记入该账号。</small>
+                      </div>
+                      <div class="wordgame-account-panel">
+                        <span class="wordgame-account-label">添加账号</span>
+                        <div class="wordgame-add-line"><input id="wordGameNewAccount" maxlength="24" placeholder="输入新账号名称" autocomplete="off"><button type="button" class="btn btn-light" id="wordGameAddAccount">添加</button></div>
+                        <small>新账号会自动选中。</small>
+                      </div>
+                    </div>
+                    <div class="wordgame-account-tools"><button type="button" class="btn btn-light" id="wordGameManageAccounts"><span data-icon="settings"></span>后台管理账号</button><span>需要通用设置中的管理员密码</span></div>
                     <label class="question-field"><span>本轮单词量</span><select id="wordGameCount"><option value="10">10 个 · 热身</option><option value="20">20 个 · 日常</option><option value="30">30 个 · 进阶</option><option value="50">50 个 · 挑战</option><option value="100">100 个 · 极限</option></select></label>
                     <button type="button" class="btn btn-primary wordgame-start-button" id="wordGameStartButton"><span data-icon="game"></span>开始答题</button>
-                    <p class="wordgame-note">题目从高中英语 3500 词库随机抽取，答完自动记录本轮成绩。</p>
+                    <p class="wordgame-note">题目从高中英语 3500 词库随机抽取；每个账号只保留最高做对单词数。</p>
                   </div>
                   <div id="wordGamePlay" class="wordgame-play" hidden>
                     <div class="wordgame-meta"><span id="wordGameProgress">第 1 / 10 题</span><span id="wordGameScore">正确 0</span></div>
@@ -1002,9 +1014,9 @@
                   </div>
                 </section>
                 <aside class="wordgame-rank-card">
-                  <div class="panel-head"><div><span class="panel-kicker">NICKNAME RANKING</span><h3>通关排名</h3></div><span class="usb-count-badge" id="wordGameRankCount">0 人</span></div>
+                  <div class="panel-head"><div><span class="panel-kicker">CORRECT WORDS RANKING</span><h3>做对单词数排名</h3></div><span class="usb-count-badge" id="wordGameRankCount">0 人</span></div>
                   <div class="wordgame-ranking" id="wordGameRanking"></div>
-                  <p class="wordgame-rank-note">同一昵称只保留最好成绩；按正确题数优先、用时次之排序。</p>
+                  <p class="wordgame-rank-note">每个账号只保留最好成绩；按做对单词数目从高到低排序，同数时用时短者优先。</p>
                 </aside>
               </div>
             </section>
@@ -1493,7 +1505,7 @@
                     <label class="camera-clarity-field widget-color-field"><span>悬浮球颜色</span><input id="settingsWidgetColor" type="color" value="#347fb5"></label>
                     <p class="settings-note">悬浮快捷键中间为八中校徽，点击外侧功能键可打开对应功能；可设置 1—8 个功能，快捷球大小会同时缩放背景、按钮和文字。点击中心校徽可只保留校徽，再次点击恢复。</p>
                   </div>
-                  <label class="camera-clarity-field admin-password-setting"><span>管理员密码（投票结果 / 随机点名后台）</span><input id="settingsAdminPassword" type="password" maxlength="40" autocomplete="new-password" placeholder="默认 6767"></label>
+                  <label class="camera-clarity-field admin-password-setting"><span>管理员密码（投票结果 / 随机点名 / 单词账号后台）</span><input id="settingsAdminPassword" type="password" maxlength="40" autocomplete="new-password" placeholder="默认 6767"></label>
                   <p class="settings-note">修改后请记住新密码；至少 4 个字符。</p>
                   <label class="camera-clarity-field clock-float-setting"><span>悬浮时间大小 <b id="settingsClockFloatSizeValue">260</b> px</span><input id="settingsClockFloatSize" type="range" min="160" max="480" step="10" value="260"></label>
                   <div class="settings-database-block">
@@ -1575,7 +1587,7 @@
                 </section>
 
                 <section class="data-card info-card">
-                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.5.0</span></div>
+                  <div class="data-card-head"><div><span class="panel-kicker">ABOUT</span><h3>关于系统</h3></div><span class="version-tag" id="appVersion">v3.6.0</span></div>
                   <div class="about-brand">
                     <div class="about-mark"><img src="../assets/school-badge.png" alt="枣庄八中校徽"></div>
                     <div><strong>枣庄八中集成桌面教学系统</strong><span>课件管理 · 课堂互动 · 教学工具</span></div>

@@ -469,6 +469,8 @@
     aiOcrCleanText: '',
     aiTab: 'ask',
     wordGame: null,
+    wordGameAccounts: [],
+    wordGameAccountId: '',
     wordGameScores: [],
     phoneCastActive: false,
     phoneFrameCleanup: null,
@@ -1280,7 +1282,7 @@
     $('#storageRing').style.background = `conic-gradient(#4b96d7 ${percent}%, #e8f2fb ${percent}%)`;
 
     const version = $('#appVersion');
-    if (version) version.textContent = `v${state.appInfo?.version || '3.5.0'}`;
+    if (version) version.textContent = `v${state.appInfo?.version || '3.6.0'}`;
     const hint = $('#clearDemoHint');
     if (hint) hint.textContent = `移除所有带「示例」标记的记录（${demoCount} 份）`;
     const clearDemoButton = $('#clearDemoButtonData');
@@ -1687,6 +1689,23 @@
     }).filter(Boolean);
   }
 
+  function normalizeClientWordGameAccounts(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    return raw.slice(0, 300).map((entry) => {
+      if (!entry || !entry.name) return null;
+      const name = String(entry.name).slice(0, 24).trim();
+      let id = String(entry.id || '').slice(0, 80).trim() || `wg-${name}`;
+      if (!name || seen.has(id)) return null;
+      seen.add(id);
+      return {
+        id,
+        name,
+        createdAt: String(entry.createdAt || '')
+      };
+    }).filter(Boolean);
+  }
+
   function normalizeClientWordGameScores(raw) {
     if (!Array.isArray(raw)) return [];
     return raw.slice(0, 500).map((entry) => {
@@ -1694,6 +1713,7 @@
       const total = Math.max(1, Math.min(1000, Math.floor(Number(entry.total) || 0)));
       const correct = Math.max(0, Math.min(total, Math.floor(Number(entry.correct) || 0)));
       return {
+        accountId: String(entry.accountId || '').slice(0, 80),
         nickname: String(entry.nickname).slice(0, 24),
         total,
         correct,
@@ -3944,9 +3964,23 @@
     if (wordGameAgain) wordGameAgain.addEventListener('click', () => { resetWordGame(); startWordGame(); });
     const wordGameBack = $('#wordGameBack');
     if (wordGameBack) wordGameBack.addEventListener('click', resetWordGame);
-    const wordGameNickname = $('#wordGameNickname');
-    if (wordGameNickname) wordGameNickname.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') { event.preventDefault(); startWordGame(); }
+    const wordGameAccountSelect = $('#wordGameAccountSelect');
+    if (wordGameAccountSelect) wordGameAccountSelect.addEventListener('change', () => {
+      state.wordGameAccountId = wordGameAccountSelect.value;
+    });
+    const wordGameAddAccount = $('#wordGameAddAccount');
+    if (wordGameAddAccount) wordGameAddAccount.addEventListener('click', addWordGameAccount);
+    const wordGameNewAccount = $('#wordGameNewAccount');
+    if (wordGameNewAccount) wordGameNewAccount.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); addWordGameAccount(); }
+    });
+    const wordGameManageAccounts = $('#wordGameManageAccounts');
+    if (wordGameManageAccounts) wordGameManageAccounts.addEventListener('click', () => {
+      openAdminPassword({
+        title: '单词账号后台',
+        message: '请输入通用设置中的管理员密码，验证后可改名或删除账号。',
+        onSuccess: openWordGameAccountManager
+      });
     });
 
     const voteResultsButton = $('#voteResultsButton');
@@ -5091,19 +5125,134 @@
     return `${mins}:${String(secs).padStart(2, '0')}`;
   }
 
+  function makeWordGameAccountId() {
+    return `wg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function ensureWordGameAccounts() {
+    state.wordGameAccounts = normalizeClientWordGameAccounts(state.wordGameAccounts);
+    let changed = false;
+    for (const score of state.wordGameScores) {
+      if (score.accountId) continue;
+      let account = state.wordGameAccounts.find((entry) => entry.name === score.nickname);
+      if (!account) {
+        account = { id: makeWordGameAccountId(), name: score.nickname, createdAt: new Date().toISOString() };
+        state.wordGameAccounts.push(account);
+      }
+      score.accountId = account.id;
+      changed = true;
+    }
+    const validIds = new Set(state.wordGameAccounts.map((entry) => entry.id));
+    if (state.wordGameAccountId && !validIds.has(state.wordGameAccountId)) {
+      state.wordGameAccountId = '';
+      changed = true;
+    }
+    if (!state.wordGameAccountId && state.wordGameAccounts.length) {
+      state.wordGameAccountId = state.wordGameAccounts[0].id;
+      changed = true;
+    }
+    if (changed) persistLibrary({ quiet: true });
+  }
+
+  function renderWordGameAccounts() {
+    const select = $('#wordGameAccountSelect');
+    if (!select) return;
+    select.innerHTML = `<option value="">请选择账号</option>${state.wordGameAccounts.map((account) => `<option value="${attr(account.id)}">${esc(account.name)}</option>`).join('')}`;
+    select.value = state.wordGameAccountId || '';
+  }
+
   function renderWordRanking() {
     const container = $('#wordGameRanking');
     const countNode = $('#wordGameRankCount');
     if (!container) return;
-    const rows = [...state.wordGameScores].sort((a, b) => {
+    const bestByAccount = new Map();
+    for (const score of state.wordGameScores) {
+      const key = score.accountId || score.nickname;
+      const existing = bestByAccount.get(key);
+      const better = !existing
+        || score.correct > existing.correct
+        || (score.correct === existing.correct && score.duration < existing.duration);
+      if (better) bestByAccount.set(key, score);
+    }
+    const rows = [...bestByAccount.values()].sort((a, b) => {
       if (b.correct !== a.correct) return b.correct - a.correct;
       if (a.duration !== b.duration) return a.duration - b.duration;
       return String(b.date).localeCompare(String(a.date));
     });
     if (countNode) countNode.textContent = `${rows.length} 人`;
     container.innerHTML = rows.length
-      ? `<div class="wordgame-rank-head"><span>名次</span><span>昵称</span><span>正确</span><span>用时</span><span>日期</span></div>${rows.slice(0, 20).map((row, index) => `<div class="wordgame-rank-row${index < 3 ? ` top-${index + 1}` : ''}"><span>${index + 1}</span><strong>${esc(row.nickname)}</strong><span>${row.correct}/${row.total}</span><span>${wordGameDuration(row.duration)}</span><small>${esc(row.date)}</small></div>`).join('')}`
-      : `<div class="wordgame-rank-empty">${icon('trophy')}<p>还没有通关记录<br>完成一轮挑战后就会出现在这里</p></div>`;
+      ? `<div class="wordgame-rank-head"><span>名次</span><span>账号</span><span>做对</span><span>用时</span><span>日期</span></div>${rows.slice(0, 20).map((row, index) => `<div class="wordgame-rank-row${index < 3 ? ` top-${index + 1}` : ''}"><span>${index + 1}</span><strong>${esc(row.nickname)}</strong><span>${row.correct} 个</span><span>${wordGameDuration(row.duration)}</span><small>${esc(row.date)}</small></div>`).join('')}`
+      : `<div class="wordgame-rank-empty">${icon('trophy')}<p>还没有答题记录<br>完成一轮挑战后就会出现在这里</p></div>`;
+  }
+
+  function openWordGameAccountManager() {
+    state.modal = 'wordgame-accounts';
+    const render = () => {
+      const rows = state.wordGameAccounts.map((account) => {
+        const score = state.wordGameScores
+          .filter((entry) => entry.accountId === account.id)
+          .sort((a, b) => b.correct - a.correct || a.duration - b.duration)[0];
+        return `<div class="wordgame-admin-row">
+          <input data-account-name="${attr(account.id)}" maxlength="24" value="${attr(account.name)}">
+          <span>做对 ${score ? score.correct : 0} 个</span>
+          <button type="button" class="btn btn-light" data-account-rename="${attr(account.id)}">改名</button>
+          <button type="button" class="btn btn-danger" data-account-delete="${attr(account.id)}">删除</button>
+        </div>`;
+      }).join('');
+      ui.modalLayer.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="wordAdminTitle">
+        <header class="modal-header">
+          <span class="modal-icon">${icon('settings')}</span>
+          <div class="modal-heading"><h2 id="wordAdminTitle">单词账号后台</h2><p>管理员密码验证通过后，可改名或删除账号；删除会同时清除该账号成绩。</p></div>
+          <button type="button" class="icon-button" data-close-modal aria-label="关闭">${icon('close')}</button>
+        </header>
+        <div class="modal-body">${rows || '<div class="politics-empty"><span>' + icon('subject') + '</span><strong>暂无账号</strong><p>返回开始页添加账号。</p></div>'}</div>
+        <footer class="modal-footer"><span class="modal-footer-note">${icon('shield')}管理员密码在通用设置中修改</span><div class="modal-footer-actions"><button type="button" class="btn btn-primary" data-close-modal>关闭</button></div></footer>
+      </div>`;
+      ui.modalLayer.hidden = false;
+      ui.modalLayer.querySelectorAll('[data-account-rename]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const id = button.dataset.accountRename;
+          const account = state.wordGameAccounts.find((entry) => entry.id === id);
+          const input = ui.modalLayer.querySelector(`[data-account-name="${CSS.escape(id)}"]`);
+          const name = String(input?.value || '').trim().slice(0, 24);
+          if (!account || !name) return;
+          if (state.wordGameAccounts.some((entry) => entry.id !== id && entry.name.toLowerCase() === name.toLowerCase())) {
+            showToast('账号名称已存在。', { type: 'warn' });
+            return;
+          }
+          account.name = name;
+          state.wordGameScores.forEach((score) => { if (score.accountId === id) score.nickname = name; });
+          await persistLibrary();
+          render();
+          renderWordGame();
+          showToast('账号已改名。', { type: 'success' });
+        });
+      });
+      ui.modalLayer.querySelectorAll('[data-account-delete]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const id = button.dataset.accountDelete;
+          const account = state.wordGameAccounts.find((entry) => entry.id === id);
+          if (!account) return;
+          openConfirm({
+            title: '删除单词账号？',
+            message: `将删除账号“${esc(account.name)}”及其全部成绩，无法恢复。`,
+            confirmText: '删除',
+            danger: true,
+            onConfirm: async () => {
+              state.wordGameAccounts = state.wordGameAccounts.filter((entry) => entry.id !== id);
+              state.wordGameScores = state.wordGameScores.filter((entry) => entry.accountId !== id);
+              if (state.wordGameAccountId === id) state.wordGameAccountId = '';
+              ensureWordGameAccounts();
+              await persistLibrary();
+              openWordGameAccountManager();
+              renderWordGame();
+              showToast('账号已删除。', { type: 'success' });
+            }
+          });
+        });
+      });
+    };
+    render();
   }
 
   function renderWordGame() {
@@ -5111,10 +5260,8 @@
     const play = $('#wordGamePlay');
     const result = $('#wordGameResult');
     if (!start || !play || !result) return;
-    const nicknameInput = $('#wordGameNickname');
-    if (nicknameInput && !nicknameInput.value) {
-      nicknameInput.value = localStorage.getItem('zzbz-wordgame-nickname') || '';
-    }
+    ensureWordGameAccounts();
+    renderWordGameAccounts();
     const game = state.wordGame;
     start.hidden = Boolean(game);
     play.hidden = !game || game.finished;
@@ -5174,22 +5321,49 @@
     }
   }
 
-  function startWordGame() {
-    const nicknameInput = $('#wordGameNickname');
-    const countSelect = $('#wordGameCount');
-    const nickname = nicknameInput ? nicknameInput.value.trim().slice(0, 24) : '';
-    if (!nickname) {
-      showToast('请先输入昵称。', { type: 'warn' });
-      nicknameInput?.focus();
+  async function addWordGameAccount() {
+    const input = $('#wordGameNewAccount');
+    const name = String(input?.value || '').trim().slice(0, 24);
+    if (!name) {
+      showToast('请输入新账号名称。', { type: 'warn' });
+      input?.focus();
       return;
     }
+    const existing = state.wordGameAccounts.find((entry) => entry.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      state.wordGameAccountId = existing.id;
+      if (input) input.value = '';
+      renderWordGameAccounts();
+      showToast('该账号已存在，已自动选中。', { type: 'info' });
+      return;
+    }
+    const account = { id: makeWordGameAccountId(), name, createdAt: new Date().toISOString() };
+    state.wordGameAccounts.push(account);
+    state.wordGameAccountId = account.id;
+    if (input) input.value = '';
+    ensureWordGameAccounts();
+    await persistLibrary();
+    renderWordGame();
+    showToast(`已添加并选中账号：${name}`, { type: 'success' });
+  }
+
+  function startWordGame() {
+    const accountId = state.wordGameAccountId || $('#wordGameAccountSelect')?.value || '';
+    const account = state.wordGameAccounts.find((entry) => entry.id === accountId);
+    const countSelect = $('#wordGameCount');
+    if (!account) {
+      showToast('请先选择已有账号，或添加一个新账号。', { type: 'warn' });
+      $('#wordGameAccountSelect')?.focus();
+      return;
+    }
+    const nickname = account.name;
     if (WORDS.length < 4) {
       showToast('词库数据加载失败。', { type: 'error' });
       return;
     }
     const total = Math.max(5, Math.min(100, Number(countSelect?.value) || 10));
-    localStorage.setItem('zzbz-wordgame-nickname', nickname);
     state.wordGame = {
+      accountId,
       nickname,
       total,
       questions: makeWordQuestions(total),
@@ -5234,12 +5408,13 @@
     if (!game || game.finished) return;
     const duration = Math.max(1, Math.round((Date.now() - game.startedAt) / 1000));
     game.finished = true;
-    const existing = state.wordGameScores.find((entry) => entry.nickname === game.nickname);
+    const existing = state.wordGameScores.find((entry) => entry.accountId === game.accountId);
     const better = !existing
       || game.correct > existing.correct
       || (game.correct === existing.correct && duration < existing.duration);
     if (better) {
       const newScore = {
+        accountId: game.accountId,
         nickname: game.nickname,
         total: game.total,
         correct: game.correct,
@@ -5247,7 +5422,7 @@
         date: todayVoteKey()
       };
       state.wordGameScores = existing
-        ? state.wordGameScores.map((entry) => entry.nickname === game.nickname ? newScore : entry)
+        ? state.wordGameScores.map((entry) => entry.accountId === game.accountId ? newScore : entry)
         : [...state.wordGameScores, newScore];
     }
     game.result = { correct: game.correct, total: game.total, duration, isBest: better };
@@ -7479,6 +7654,7 @@
         timetable: state.timetable,
         subjectVotes: state.subjectVotes,
         students: state.students,
+        wordGameAccounts: state.wordGameAccounts,
         wordGameScores: state.wordGameScores,
         settings: state.settings
       });
@@ -7695,6 +7871,7 @@
       timetable: state.timetable,
       subjectVotes: state.subjectVotes,
       students: state.students,
+      wordGameAccounts: state.wordGameAccounts,
       wordGameScores: state.wordGameScores
     };
     const result = await api.saveText({
@@ -7788,6 +7965,8 @@
     const backupStudents = normalizeClientStudents(parsed.students);
     const hasBackupWordScores = Array.isArray(parsed.wordGameScores);
     const backupWordScores = normalizeClientWordGameScores(parsed.wordGameScores);
+    const hasBackupWordAccounts = Array.isArray(parsed.wordGameAccounts);
+    const backupWordAccounts = normalizeClientWordGameAccounts(parsed.wordGameAccounts);
     const questionMessage = hasBackupQuestions
       ? `备份中的 <strong>${backupQuestions.length}</strong> 条学科提问`
       : `当前 <strong>${backupQuestions.length}</strong> 条学科提问（旧备份未包含）`;
@@ -7803,6 +7982,7 @@
         if (hasBackupVotes) state.subjectVotes = backupVotes;
         if (hasBackupStudents) state.students = backupStudents;
         if (hasBackupWordScores) state.wordGameScores = backupWordScores;
+        if (hasBackupWordAccounts) state.wordGameAccounts = backupWordAccounts;
         state.questionVoteEditId = '';
         state.settings = {
           ...(parsed.settings || {}),
@@ -8773,6 +8953,7 @@
       state.timetable = normalizeClientTimetable(result.timetable);
       state.subjectVotes = normalizeClientSubjectVotes(result.subjectVotes);
       state.students = normalizeClientStudents(result.students);
+      state.wordGameAccounts = normalizeClientWordGameAccounts(result.wordGameAccounts);
       state.wordGameScores = normalizeClientWordGameScores(result.wordGameScores);
       state.settings = result.settings && typeof result.settings === 'object' ? result.settings : {};
       state.settings.ai = normalizeAiSettings(state.settings.ai);
